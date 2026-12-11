@@ -58,6 +58,22 @@ async function signIn(page: Page) {
   return authUrl
 }
 
+test('the Pages callback offers a package-targeted return without changing OAuth values', async ({ page }) => {
+  const site = 'https://afoteas.github.io/nbafantasycompanion/'
+  await page.route(`${site}**`, route => {
+    const script = new URL(route.request().url()).pathname.endsWith('/return-to-app.js')
+    return route.fulfill({ path: script ? 'docs/return-to-app.js' : 'docs/index.html' })
+  })
+  const link = page.getByRole('link', { name: 'Open Android app' })
+  await page.goto(site)
+  await expect(link).toBeHidden()
+  await page.goto(`${site}?state=abc&code=a%2Bb%23c&next=unused`)
+  await expect(link).toHaveAttribute('href',
+    'intent://yahoo/callback?state=abc&code=a%2Bb%23c#Intent;scheme=com.nbafantasycompanion.app;package=com.nbafantasycompanion.app;end')
+  await page.goto(`${site}?state=abc&error=access_denied`)
+  await expect(link).toHaveAttribute('href', /state=abc&error=access_denied#Intent;/)
+})
+
 test('demo mode lists the demo leagues and opens one', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Explore with demo data' }).click()

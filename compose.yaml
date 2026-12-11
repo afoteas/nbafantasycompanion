@@ -6,5 +6,5 @@ services:
     environment:
       YAHOO_CLIENT_ID: ${YAHOO_CLIENT_ID:?set YAHOO_CLIENT_ID in .env}
       YAHOO_CLIENT_SECRET: ${YAHOO_CLIENT_SECRET:-}
-      YAHOO_REDIRECT_URI: ${YAHOO_REDIRECT_URI:-https://nbafantasycompanion.minilab.cyou/auth/callback}
+      YAHOO_REDIRECT_URI: ${YAHOO_REDIRECT_URI:-https://afoteas.github.io/nbafantasycompanion/}
     restart: unless-stopped

@@ -53,8 +53,8 @@ export function LoginPage() {
         >
           {config?.redirectUri !== 'oob' && (
             <p className="text-sm text-slate-400">
-              After approving access, return to this app. If sign-in does not finish automatically,
-              paste the callback address below.
+              After approving access on Android, tap Open Android app on the return page.
+              If you are on the web or the app does not open, paste the callback address below.
             </p>
           )}
           <label className="block text-sm text-slate-300" htmlFor="code">

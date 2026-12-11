@@ -16,7 +16,7 @@ vi.mock('../storage/kv', () => ({
 
 const config: YahooConfig = {
   clientId: 'public-client',
-  redirectUri: 'https://nbafantasycompanion.minilab.cyou/auth/callback',
+  redirectUri: 'https://afoteas.github.io/nbafantasycompanion/',
   pkce: true,
 }
 

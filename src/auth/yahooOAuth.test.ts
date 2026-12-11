@@ -37,7 +37,7 @@ describe('PKCE', () => {
   })
 
   describe('callback validation', () => {
-    const redirect = 'https://nbafantasycompanion.minilab.cyou/auth/callback'
+    const redirect = 'https://afoteas.github.io/nbafantasycompanion/'
 
     it('accepts a code only for the expected callback and state', () => {
       expect(readCallbackCode(`${redirect}?code=abc&state=expected`, redirect, 'expected')).toBe('abc')
@@ -45,7 +45,7 @@ describe('PKCE', () => {
 
     it.each([
       ['https://other.invalid/auth/callback?code=abc&state=expected', 'callback address'],
-      [`${redirect}/other?code=abc&state=expected`, 'callback address'],
+      [`${redirect}other?code=abc&state=expected`, 'callback address'],
       [`${redirect}?code=abc`, 'state did not match'],
       [`${redirect}?code=abc&state=wrong`, 'state did not match'],
       [`${redirect}?code=abc&state=expected&state=wrong`, 'state did not match'],

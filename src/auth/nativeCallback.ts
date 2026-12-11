@@ -1,7 +1,8 @@
 import { App } from '@capacitor/app'
-import { isCallbackUrl } from './yahooOAuth'
+import { DEFAULT_REDIRECT_URI } from '../config/appConfig'
 
 let handledLaunchUrl: string | undefined
+const appCallback = 'com.nbafantasycompanion.app://yahoo/callback?'
 
 export function watchNativeCallback(
   redirectUri: string,
@@ -10,7 +11,9 @@ export function watchNativeCallback(
 ): () => void {
   let active = true
   const receive = (url: string) => {
-    if (active && isCallbackUrl(url, redirectUri)) void complete(url).catch(reportError)
+    if (!active || redirectUri !== DEFAULT_REDIRECT_URI || !url.startsWith(appCallback) || url.includes('#')) return
+    // The intent is only a handoff. Validate state and redeem the code against Yahoo's HTTPS redirect.
+    void complete(`${redirectUri}?${url.slice(appCallback.length)}`).catch(reportError)
   }
   const listener = App.addListener('appUrlOpen', ({ url }) => receive(url))
   void listener.then(async () => {

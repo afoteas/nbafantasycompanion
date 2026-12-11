@@ -13,7 +13,7 @@ export interface YahooConfig {
 
 const KEYS = { id: 'yahoo.clientId', secret: 'yahoo.clientSecret', redirect: 'yahoo.redirectUri' }
 
-export const DEFAULT_REDIRECT_URI = 'https://nbafantasycompanion.minilab.cyou/auth/callback'
+export const DEFAULT_REDIRECT_URI = 'https://afoteas.github.io/nbafantasycompanion/'
 
 export const hasBundledYahooConfig = () =>
   Capacitor.isNativePlatform() && Boolean(import.meta.env.VITE_YAHOO_CLIENT_ID)

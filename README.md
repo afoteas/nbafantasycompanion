@@ -6,7 +6,7 @@ Android-first companion app for Yahoo Fantasy Basketball. Sign in with Yahoo, pi
 
 Requires Node 24+ (`.nvmrc`). Install once with `npm install`.
 
-Create a **Public Client** Yahoo app at https://developer.yahoo.com/apps/create/ with **Fantasy Sports: Read** and redirect `https://nbafantasycompanion.minilab.cyou/auth/callback`. Copy `.env.example` to `.env`, fill in `YAHOO_CLIENT_ID`, and leave `YAHOO_CLIENT_SECRET` empty.
+In [Yahoo Developer Apps](https://developer.yahoo.com/apps/), set **Homepage URL** and **Redirect URI** to `https://afoteas.github.io/nbafantasycompanion/` (including the trailing slash). Use **Public Client** and **Fantasy Sports: Read**. Copy `.env.example` to `.env`, fill in `YAHOO_CLIENT_ID`, and leave `YAHOO_CLIENT_SECRET` empty. Do not commit `.env`.
 
 **Web, localhost**
 
@@ -35,9 +35,11 @@ npm run android:run    # build and run on a connected device or emulator
 
 The build includes the public Client ID from `.env` (never a client secret). Users tap **Sign in with Yahoo**, enter their credentials on Yahoo's page, and approve access. No developer-app settings are required. "Explore with demo data" works without Yahoo.
 
-For automatic return to Android, serve [assetlinks.json](public/.well-known/assetlinks.json) at `https://nbafantasycompanion.minilab.cyou/.well-known/assetlinks.json` over valid HTTPS with no redirects. This is only a static verification file, not an app backend; Yahoo requests and token storage remain on the phone. Hosting is not configured by this project.
+**Android return after Yahoo login (GitHub Pages)**
 
-The file currently matches this machine's debug signing certificate. Before distributing a release, replace its fingerprint with the release/Play App Signing certificate's SHA-256 fingerprint. Install the APK after the file is reachable so Android can verify the link. If verification is unavailable, the manual callback-paste fallback remains available.
+Push the [return page](docs/index.html) and its script to `main`. In **Settings → Pages**, choose **Deploy from a branch → main → /docs**, leave **Custom domain** empty, and save. Wait for [the site](https://afoteas.github.io/nbafantasycompanion/) to show “Start Yahoo Fantasy Basketball sign-in from the app.”
+
+Install the new APK, tap **Sign in with Yahoo**, approve access, then tap **Open Android app** on the return page in Chrome. This last tap replaces verified App Links: no custom domain, DNS, or `assetlinks.json` is needed. If the browser does not open the app, paste the full return-page address into the app instead. The page never exchanges tokens.
 
 **Tests**
 

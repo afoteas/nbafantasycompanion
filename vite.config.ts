@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const clientId = env.YAHOO_CLIENT_ID ?? ''
   const clientSecret = env.YAHOO_CLIENT_SECRET ?? ''
-  const redirectUri = env.YAHOO_REDIRECT_URI || 'https://nbafantasycompanion.minilab.cyou/auth/callback'
+  const redirectUri = env.YAHOO_REDIRECT_URI || 'https://afoteas.github.io/nbafantasycompanion/'
   // Public clients have no secret: the gateway sends no Authorization header and the app uses PKCE.
   const tokenAuth: Record<string, string> = clientSecret
     ? { Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}` }

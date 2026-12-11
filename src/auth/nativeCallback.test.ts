@@ -8,8 +8,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@capacitor/app', () => ({ App: mocks }))
 
-const redirect = 'https://nbafantasycompanion.minilab.cyou/auth/callback'
-const callback = `${redirect}?code=abc&state=expected`
+const redirect = 'https://afoteas.github.io/nbafantasycompanion/'
+const appLink = 'com.nbafantasycompanion.app://yahoo/callback'
+const callback = `${appLink}?code=abc&state=expected`
 
 beforeEach(() => {
   vi.resetModules()
@@ -24,12 +25,15 @@ it('receives a cold-start callback and subsequent warm links, ignoring unrelated
   const complete = vi.fn().mockResolvedValue(undefined)
   const error = vi.fn()
   const stop = watchNativeCallback(redirect, complete, error)
-  await vi.waitFor(() => expect(complete).toHaveBeenCalledWith(callback))
+  await vi.waitFor(() => expect(complete).toHaveBeenCalledWith(`${redirect}?code=abc&state=expected`))
 
   const receive = mocks.addListener.mock.calls[0][1]
   receive({ url: 'https://other.invalid/auth/callback?code=abc' })
-  receive({ url: `${redirect}?code=next&state=expected` })
+  receive({ url: `${appLink}/other?code=next&state=expected` })
+  receive({ url: `${callback}#unexpected` })
+  receive({ url: `${appLink}?error=access_denied&state=expected` })
   expect(complete).toHaveBeenCalledTimes(2)
+  expect(complete).toHaveBeenLastCalledWith(`${redirect}?error=access_denied&state=expected`)
   stop()
   await vi.waitFor(() => expect(mocks.remove).toHaveBeenCalledOnce())
   receive({ url: callback })
