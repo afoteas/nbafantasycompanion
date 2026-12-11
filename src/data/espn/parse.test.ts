@@ -30,15 +30,16 @@ describe('ESPN parsers', () => {
   })
 
   it('reads home, away and final status from a scoreboard', () => {
-    const games = parseScoreboard({
-      events: [{
-        id: '401', date: '2026-12-11T00:00Z', status: { type: { name: 'STATUS_FINAL', completed: true } },
-        competitions: [{ competitors: [
-          { homeAway: 'home', team: { id: '30', abbreviation: 'CHA' } },
-          { homeAway: 'away', team: { id: '18', abbreviation: 'NY' } },
-        ] }],
-      }, { id: 'broken' }],
-    })
+    const final = {
+      id: '401', date: '2026-12-11T00:00Z', status: { type: { name: 'STATUS_FINAL', completed: true } },
+      competitions: [{ competitors: [
+        { homeAway: 'home', team: { id: '30', abbreviation: 'CHA' } },
+        { homeAway: 'away', team: { id: '18', abbreviation: 'NY' } },
+      ] }],
+    }
+    const games = parseScoreboard({ events: [final, { id: 'broken' }, { ...final, date: 'TBD' },
+      ...['STATUS_POSTPONED', 'STATUS_CANCELED'].map((name) => ({ ...final, status: { type: { name } } })),
+    ] })
     expect(games).toEqual([{ id: '401', date: '2026-12-11T00:00Z', final: true, home: { abbr: 'CHA', id: '30' }, away: { abbr: 'NY', id: '18' } }])
   })
 

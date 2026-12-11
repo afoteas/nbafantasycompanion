@@ -11,6 +11,12 @@ export const dayName = (iso: string) =>
 
 export const dayNumber = (iso: string) => Number(iso.slice(8, 10))
 
+export const fullDay = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+
+export const tipoffTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
 /** Yahoo-style eligibility, e.g. PG/SG, without the G/F umbrella positions. */
 export function positionLabel(positions: string[]): string {
   const specific = positions.filter((x) => x.length === 2 || x === 'C')

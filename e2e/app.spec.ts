@@ -144,6 +144,49 @@ test('Yahoo sign-in with PKCE discovers leagues and the session survives a reloa
   await expect(page.getByRole('button', { name: 'Sign in with Yahoo' })).toBeVisible()
 })
 
+test.describe('local NBA schedule', () => {
+  test.use({ timezoneId: 'Europe/Athens' })
+
+  test('a Friday US scoreboard game appears on Saturday for Wembanyama after local midnight', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-11T21:59:00Z') })
+    await page.route(/espn\.com/, (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname.endsWith('/byathlete')) return route.fulfill({ json: {
+        categories: [{ name: 'general', names: ['gamesPlayed', 'avgMinutes'] }],
+        athletes: Array.from({ length: 160 }, (_, i) => ({
+          athlete: { id: i + 1, displayName: i ? `Fixture ${i}` : 'Victor Wembanyama', teamShortName: i ? 'BOS' : 'SA' },
+          categories: [{ name: 'general', values: [20, 30] }],
+        })),
+      } })
+      if (url.pathname.endsWith('/injuries')) return route.fulfill({ json: { injuries: [] } })
+      return route.fulfill({ json: { events: url.searchParams.get('dates') === '20261211' ? [{
+        id: '401909456', date: '2026-12-12T01:00Z', status: { type: { name: 'STATUS_SCHEDULED' } },
+        competitions: [{ competitors: [
+          { homeAway: 'home', team: { id: '2', abbreviation: 'BOS' } },
+          { homeAway: 'away', team: { id: '24', abbreviation: 'SA' } },
+        ] }],
+      }] : [] } })
+    })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Explore with demo data' }).click()
+    await page.getByRole('link', { name: /Demo League · Categories/ }).click()
+    await page.getByRole('link', { name: 'Players', exact: true }).click()
+    await expect(page.getByText('Today: Fri, Dec 11, 2026 · Europe/Athens')).toBeVisible()
+    await page.getByLabel('Search players').fill('Wembanyama')
+    const player = page.getByRole('button', { name: /Victor Wembanyama/ })
+    await expect(player).toBeVisible()
+    await expect(player).not.toContainText('Today')
+    await player.click()
+    await expect(page.getByRole('dialog')).toContainText('Sat 12@BOS03:00')
+    await page.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: 'Team plays today' }).click()
+    await expect(player).toHaveCount(0)
+    await page.clock.fastForward(60_000)
+    await expect(page.getByText('Today: Sat, Dec 12, 2026 · Europe/Athens')).toBeVisible()
+    await expect(player).toContainText('Today · @BOS · 03:00')
+  })
+})
+
 test('a revoked refresh token asks the user to sign in again', async ({ page }) => {
   await page.route('**/api/oauth/token', (route) => {
     const body = route.request().postData() ?? ''

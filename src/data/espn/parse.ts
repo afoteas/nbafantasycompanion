@@ -76,7 +76,7 @@ const competitor = z.object({
 })
 const event = z.object({
   id: z.coerce.string(),
-  date: z.string(),
+  date: z.union([z.iso.datetime({ offset: true, precision: -1 }), z.iso.datetime({ offset: true })]),
   status: z.object({ type: z.object({ completed: z.boolean().optional(), name: z.string().optional() }) }),
   competitions: z.array(z.object({ competitors: z.array(competitor) })).min(1),
 })
@@ -88,6 +88,7 @@ export function parseScoreboard(json: unknown): EspnGame[] {
   for (const raw of events) {
     const e = event.safeParse(raw)
     if (!e.success) continue
+    if (['STATUS_POSTPONED', 'STATUS_CANCELED', 'STATUS_CANCELLED'].includes(e.data.status.type.name ?? '')) continue
     const side = (s: 'home' | 'away') => e.data.competitions[0].competitors.find((c) => c.homeAway === s)?.team
     const home = side('home')
     const away = side('away')

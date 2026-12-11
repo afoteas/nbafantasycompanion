@@ -39,15 +39,7 @@ a { color: #c4b5fd; }
 .brand { display: flex; align-items: center; gap: 0.6rem; color: var(--text); font-weight: 700; text-decoration: none; }
 
 .logo {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
   border-radius: 0.6rem;
-  background: linear-gradient(135deg, var(--violet), var(--orange));
-  font-size: 0.75rem;
-  font-weight: 900;
-  color: #fff;
 }
 
 .ghost { color: var(--muted); text-decoration: none; font-size: 0.9rem; }

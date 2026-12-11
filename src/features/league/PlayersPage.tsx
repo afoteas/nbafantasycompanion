@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Player, StatLine } from '../../data/fantasy/types'
 import { fantasyPoints, gameFor, isUsualStarter, opponentLabel, opponentOf, per36, playerValues } from '../analysis/stats'
 import { Card, Chip, Icon, InjuryTag, Segmented, StarterTag } from '../../ui/kit'
-import { positionLabel } from '../../ui/format'
+import { positionLabel, tipoffTime } from '../../ui/format'
 import { PlayerSheet } from './PlayerSheet'
 import { teamByKey, useSnapshot } from './snapshot'
 
@@ -103,7 +103,7 @@ export function PlayersPage() {
           <Chip key={v} active={pos === v} onClick={() => setPos(v)}>{v === 'all' ? 'All pos' : v}</Chip>
         ))}
         <span className="w-px shrink-0 bg-slate-800" />
-        <Chip active={today} onClick={() => setToday(!today)}>Plays today</Chip>
+        <Chip active={today} onClick={() => setToday(!today)}>Team plays today</Chip>
         <Chip active={startersOnly} onClick={() => setStartersOnly(!startersOnly)}>Starters</Chip>
       </div>
 
@@ -146,8 +146,8 @@ export function PlayersPage() {
                       </span>
                       <span className="block truncate text-[10px] text-slate-500">
                         {p.nbaTeam} · {positionLabel(p.positions)} · {ownerTeam ? (p.owner === snap.myTeamKey ? 'Mine' : ownerTeam.name) : <span className="text-emerald-400">FA</span>}
-                        {g && <span className="text-violet-300"> · {opponentLabel(p.nbaTeam, g)} today</span>}
                       </span>
+                      {g && <span className="block text-[10px] text-violet-300">Today · {opponentLabel(p.nbaTeam, g)}{g.tipoff && ` · ${tipoffTime(g.tipoff)}`}</span>}
                     </button>
                   </td>
                   {columns.map((c) => {

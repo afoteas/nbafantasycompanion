@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import type { Player, StatLine } from '../../data/fantasy/types'
 import { derivedStats, fantasyPoints, gameFor, isUsualStarter, startsLabel, opponentLabel, per36, playerValues } from '../analysis/stats'
 import { Icon, InjuryTag, StarterTag } from '../../ui/kit'
-import { dayName, positionLabel } from '../../ui/format'
+import { dayName, dayNumber, positionLabel, tipoffTime } from '../../ui/format'
 import { teamByKey, useSnapshot } from './snapshot'
 
 const f1 = (n: number) => n.toFixed(1)
@@ -55,8 +55,9 @@ export function PlayerSheet({ player, onClose }: { player: Player; onClose: () =
             const g = gameFor(player.nbaTeam, snap.schedule.games[i])
             return (
               <div key={iso} className={`rounded-lg py-1 ${i < snap.todayIndex ? 'opacity-40' : ''} ${g ? 'bg-emerald-500/15 text-emerald-200' : 'bg-slate-900 text-slate-600'}`}>
-                <div>{i === snap.todayIndex ? 'Today' : dayName(iso)}</div>
+                <div>{i === snap.todayIndex ? 'Today' : dayName(iso)} {dayNumber(iso)}</div>
                 <div className="font-semibold">{g ? opponentLabel(player.nbaTeam, g) : '—'}</div>
+                {g?.tipoff && <time dateTime={g.tipoff}>{tipoffTime(g.tipoff)}</time>}
               </div>
             )
           })}

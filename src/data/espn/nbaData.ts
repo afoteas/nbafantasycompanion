@@ -6,7 +6,7 @@ import { injuryKey, parseInjuries, parsePlayers, parseRoster, parseScoreboard, t
 const SITE = 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba'
 const STATS = 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete'
 const CORE = 'https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba'
-const CACHE_KEY = 'nfc.nbaData.v1'
+const CACHE_KEY = 'nfc.nbaData.v2'
 const MAX_AGE = 6 * 60 * 60_000
 /** Box scores sampled per team to decide who usually starts. */
 const RECENT_GAMES = 3
@@ -14,6 +14,7 @@ const ESTIMATED_STARTER_MIN = 26
 
 export interface NbaData {
   monday: string
+  timeZone: string
   fetchedAt: number
   players: Player[]
   schedule: WeekSchedule
@@ -62,10 +63,12 @@ export async function fetchNbaData(now = new Date(), fetchJson: FetchJson = defa
   }
 
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+  // ESPN's scoreboard date is not necessarily the tipoff date on this device.
+  const boardDays = [addDays(monday, -1), ...weekDays, addDays(monday, 7)]
   const [playersJson, injuriesJson, week] = await Promise.all([
     fetchJson(`${STATS}?region=us&lang=en&contentorigin=espn&isqualified=false&limit=1000&season=${espnSeason(now)}&seasontype=2`),
     fetchJson(`${SITE}/injuries`).catch(() => ({ injuries: [] })),
-    Promise.all(weekDays.map(scoreboard)),
+    Promise.all(boardDays.map(scoreboard)),
   ])
   const players = parsePlayers(playersJson)
   if (players.length < 150) throw new Error('NBA season statistics are not available yet.')
@@ -112,15 +115,22 @@ export async function fetchNbaData(now = new Date(), fetchJson: FetchJson = defa
     p.injury = injuries.get(injuryKey(p.nbaTeam, p.name))
   }
 
+  const days = weekDays.map(isoDate)
+  const schedule: WeekSchedule = { days, games: days.map(() => []) }
+  const seen = new Set<string>()
+  for (const g of week.flat().sort((a, b) => Date.parse(a.date) - Date.parse(b.date))) {
+    const day = days.indexOf(isoDate(new Date(g.date)))
+    if (day < 0 || seen.has(g.id)) continue
+    seen.add(g.id)
+    schedule.games[day].push({ home: g.home.abbr, away: g.away.abbr, tipoff: g.date })
+  }
   return {
     monday: isoDate(monday),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     fetchedAt: now.getTime(),
     players,
     teams,
-    schedule: {
-      days: weekDays.map(isoDate),
-      games: week.map((games) => games.map((g) => ({ home: g.home.abbr, away: g.away.abbr }))),
-    },
+    schedule,
   }
 }
 
@@ -136,8 +146,9 @@ function readCache(): NbaData | null {
 /** Real NBA players, this week's schedule and recent starters; cached for a few hours. */
 export async function loadNbaData(now = new Date(), fetchJson: FetchJson = defaultFetch): Promise<NbaData> {
   const cached = readCache()
-  const fresh = cached && cached.monday === isoDate(mondayOf(now)) && now.getTime() - cached.fetchedAt < MAX_AGE
-  if (cached && fresh) return cached
+  const sameWeek = cached && cached.monday === isoDate(mondayOf(now)) &&
+    cached.timeZone === Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (sameWeek && now.getTime() - cached.fetchedAt < MAX_AGE) return cached
   try {
     const data = await fetchNbaData(now, fetchJson)
     try {
@@ -147,7 +158,7 @@ export async function loadNbaData(now = new Date(), fetchJson: FetchJson = defau
     }
     return data
   } catch (error) {
-    if (cached && cached.monday === isoDate(mondayOf(now))) return cached
+    if (sameWeek) return cached
     throw error
   }
 }

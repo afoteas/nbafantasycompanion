@@ -1,4 +1,5 @@
 import { Link, Outlet } from 'react-router-dom'
+import courtVision from '../../docs/img/court-vision.png'
 import { useSession } from '../auth/context'
 import { Icon } from '../ui/kit'
 import { Attribution } from './Attribution'
@@ -12,7 +13,7 @@ export function Layout() {
       <header className="sticky top-0 z-20 border-b border-white/5 bg-slate-950/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2.5">
           <Link to="/" className="flex items-center gap-2 font-semibold">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-orange-400 text-xs font-black">NF</span>
+            <img src={courtVision} alt="" width={28} height={28} className="rounded-lg" />
             <span className="text-sm">nbaFantasyCompanion</span>
             {status === 'demo' && <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-300">demo</span>}
           </Link>

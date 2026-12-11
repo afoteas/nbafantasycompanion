@@ -8,7 +8,9 @@ import { useSnapshot } from './snapshot'
 
 export function StartersPage() {
   const snap = useSnapshot()
-  const [day, setDay] = useState(snap.todayIndex)
+  const [selectedDate, setSelectedDate] = useState<string>()
+  const selectedIndex = selectedDate ? snap.schedule.days.indexOf(selectedDate) : -1
+  const day = selectedIndex < 0 ? snap.todayIndex : selectedIndex
   const [selected, setSelected] = useState<Player | null>(null)
   const games = snap.schedule.games[day] ?? []
   const opponent = opponentOf(snap, snap.myTeamKey)
@@ -57,7 +59,7 @@ export function StartersPage() {
             key={iso}
             type="button"
             aria-pressed={day === i}
-            onClick={() => setDay(i)}
+            onClick={() => setSelectedDate(i === snap.todayIndex ? undefined : iso)}
             className={`flex min-w-[3.2rem] flex-col items-center rounded-xl px-2 py-1.5 text-xs ${day === i ? 'bg-violet-600 text-white' : 'bg-slate-900 text-slate-400'}`}
           >
             <span>{i === snap.todayIndex ? 'Today' : dayName(iso)}</span>

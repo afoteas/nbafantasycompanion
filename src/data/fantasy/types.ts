@@ -48,6 +48,8 @@ export interface FantasyTeam {
 export interface NbaGame {
   home: string
   away: string
+  /** ESPN's scheduled start instant; fictional games have no tipoff time. */
+  tipoff?: string
 }
 
 export interface WeekSchedule {

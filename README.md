@@ -1,6 +1,10 @@
 # nbaFantasyCompanion
 
+<img src="./docs/img/court-vision.png" width="64" height="64" alt="Court Vision: an orange basketball framed by violet court lines">
+
 Android-first companion app for Yahoo Fantasy Basketball. Sign in with Yahoo, pick your NBA league, and see matchup win probabilities, category ranks, standings, a what-if record against every opponent, a weekly schedule grid, usual starters for every NBA team, and extended player stats. Fantasy data comes from Yahoo; NBA players, stats, schedule, injuries and starters come from ESPN's public API. Until Yahoo API access is approved, **Explore with demo data** shows a simulated fantasy league built on the real NBA data. No backend of its own: the app calls Yahoo and ESPN directly, and the same code also runs as a web app.
+
+NBA schedules use the device's local date and time zone. **Team plays today** means the player's NBA team has a scheduled game on that date, not that the player is confirmed to appear. Open a player to see this week's opponents and local tipoff times.
 
 ## Run
 
