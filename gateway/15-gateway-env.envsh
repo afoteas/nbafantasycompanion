@@ -1,0 +1,15 @@
+#!/bin/sh
+# Sourced by the nginx image entrypoint before the config template is rendered.
+: "${YAHOO_CLIENT_ID:?YAHOO_CLIENT_ID is required}"
+export YAHOO_REDIRECT_URI="${YAHOO_REDIRECT_URI:-https://nbafantasycompanion.minilab.cyou/auth/callback}"
+
+if [ -n "${YAHOO_CLIENT_SECRET:-}" ]; then
+  export YAHOO_PKCE=false
+  export YAHOO_AUTH_HEADER="Basic $(printf '%s:%s' "$YAHOO_CLIENT_ID" "$YAHOO_CLIENT_SECRET" | base64 | tr -d '\n')"
+else
+  export YAHOO_PKCE=true
+  # An empty value makes nginx omit the header.
+  export YAHOO_AUTH_HEADER=""
+fi
+
+export NGINX_RESOLVER="$(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf)"

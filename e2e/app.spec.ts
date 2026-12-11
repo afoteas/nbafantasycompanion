@@ -1,0 +1,107 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const yahooLeagues = {
+  fantasy_content: {
+    users: {
+      '0': {
+        user: [
+          { guid: 'G' },
+          {
+            games: {
+              '0': {
+                game: [
+                  { game_key: '466', season: '2025', code: 'nba' },
+                  {
+                    leagues: {
+                      '0': { league: [{ league_key: '466.l.77', name: 'E2E Categories', season: '2025', scoring_type: 'head', num_teams: '12', current_week: '9' }] },
+                      count: 1,
+                    },
+                  },
+                ],
+              },
+              count: 1,
+            },
+          },
+        ],
+      },
+      count: 1,
+    },
+  },
+}
+
+async function mockYahoo(page: Page, tokenBodies: string[] = []) {
+  await page.route('**/api/oauth/token', (route) => {
+    tokenBodies.push(route.request().postData() ?? '')
+    return route.fulfill({
+      json: { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600, token_type: 'bearer' },
+    })
+  })
+  await page.route('**/api/yahoo/**', (route) => {
+    const url = route.request().url()
+    return route.fulfill({ json: url.includes('/teams') ? { fantasy_content: { users: [] } } : yahooLeagues })
+  })
+}
+
+async function signIn(page: Page) {
+  // Yahoo's own page is out of scope; stop the popup at the network edge.
+  await page.context().route('https://api.login.yahoo.com/**', (route) => route.fulfill({ body: 'yahoo' }))
+  await page.goto('/')
+  const popupPromise = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'Sign in with Yahoo' }).click()
+  const popup = await popupPromise
+  const authUrl = new URL(popup.url())
+  const callback = new URL(authUrl.searchParams.get('redirect_uri')!)
+  callback.searchParams.set('code', 'abc-123')
+  callback.searchParams.set('state', authUrl.searchParams.get('state')!)
+  await page.getByLabel(/paste the code/i).fill(callback.toString())
+  await page.getByRole('button', { name: 'Continue' }).click()
+  return authUrl
+}
+
+test('demo mode lists the demo leagues and opens one', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Explore with demo data' }).click()
+  await expect(page.getByRole('heading', { name: 'Your leagues' })).toBeVisible()
+  await page.getByRole('link', { name: /Demo League · Categories/ }).click()
+  await expect(page.getByRole('heading', { name: 'Demo League · Categories' })).toBeVisible()
+  await expect(page.getByText('Demo Dunkers')).toBeVisible()
+})
+
+test('Yahoo sign-in with PKCE discovers leagues and the session survives a reload', async ({ page }) => {
+  const tokenBodies: string[] = []
+  await mockYahoo(page, tokenBodies)
+
+  const authUrl = await signIn(page)
+  expect(authUrl.searchParams.get('client_id')).toBe('e2e-client')
+  expect(authUrl.searchParams.get('code_challenge_method')).toBe('S256')
+
+  await page.getByRole('link', { name: /E2E Categories/ }).click()
+  await expect(page.getByRole('heading', { name: 'E2E Categories' })).toBeVisible()
+  await expect(page.getByText('Head-to-head categories')).toBeVisible()
+
+  const body = new URLSearchParams(tokenBodies[0])
+  expect(body.get('code')).toBe('abc-123')
+  expect(body.get('code_verifier')).toBeTruthy()
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'E2E Categories' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByRole('button', { name: 'Sign in with Yahoo' })).toBeVisible()
+})
+
+test('a revoked refresh token asks the user to sign in again', async ({ page }) => {
+  await page.route('**/api/oauth/token', (route) => {
+    const body = route.request().postData() ?? ''
+    return body.includes('refresh_token')
+      ? route.fulfill({ status: 400, json: { error: 'invalid_grant', error_description: 'revoked' } })
+      : route.fulfill({ json: { access_token: 'a', refresh_token: 'r', expires_in: 3600 } })
+  })
+  await page.route('**/api/yahoo/**', (route) => route.fulfill({ status: 401, body: 'token_expired' }))
+
+  await signIn(page)
+
+  await expect(page.getByRole('alert')).toContainText('session expired')
+  await page.getByRole('button', { name: 'Sign in again' }).click()
+  await expect(page.getByRole('button', { name: 'Sign in with Yahoo' })).toBeVisible()
+})

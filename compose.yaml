@@ -1,0 +1,10 @@
+services:
+  nbafantasycompanion:
+    build: .
+    ports:
+      - "127.0.0.1:8080:80"
+    environment:
+      YAHOO_CLIENT_ID: ${YAHOO_CLIENT_ID:?set YAHOO_CLIENT_ID in .env}
+      YAHOO_CLIENT_SECRET: ${YAHOO_CLIENT_SECRET:-}
+      YAHOO_REDIRECT_URI: ${YAHOO_REDIRECT_URI:-https://nbafantasycompanion.minilab.cyou/auth/callback}
+    restart: unless-stopped
