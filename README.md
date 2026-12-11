@@ -16,7 +16,15 @@ npm run dev
 
 Open http://localhost:5180.
 
-**Web, container (nginx)**
+**Web, container (published image)**
+
+```
+docker run -d --name nbafantasycompanion -p 8080:80 --pull always --restart unless-stopped ghcr.io/afoteas/nbafantasycompanion:latest
+```
+
+Open http://localhost:8080. The image is rebuilt on every push to `main` and includes the public Yahoo Client ID (repository variable `YAHOO_CLIENT_ID`); override it with `-e YAHOO_CLIENT_ID=...`.
+
+**Web, container (from source)**
 
 ```
 docker compose up --build
@@ -37,7 +45,7 @@ The build includes the public Client ID from `.env` (never a client secret). Use
 
 **Android return after Yahoo login (GitHub Pages)**
 
-Push the [return page](docs/index.html) and its script to `main`. In **Settings → Pages**, choose **Deploy from a branch → main → /docs**, leave **Custom domain** empty, and save. Wait for [the site](https://afoteas.github.io/nbafantasycompanion/) to show “Start Yahoo Fantasy Basketball sign-in from the app.”
+[The site](https://afoteas.github.io/nbafantasycompanion/) is served by GitHub Pages from [docs](docs) (**Settings → Pages → Deploy from a branch → main → /docs**). It is the download page and the Yahoo return page. Its APK button points to `releases/latest/download/nbaFantasyCompanion.apk`, so every release must attach the APK under that name.
 
 Install the new APK, tap **Sign in with Yahoo**, approve access, then tap **Open Android app** on the return page in Chrome. This last tap replaces verified App Links: no custom domain, DNS, or `assetlinks.json` is needed. If the browser does not open the app, paste the full return-page address into the app instead. The page never exchanges tokens.
 

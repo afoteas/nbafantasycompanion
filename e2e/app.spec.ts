@@ -58,18 +58,25 @@ async function signIn(page: Page) {
   return authUrl
 }
 
-test('the Pages callback offers a package-targeted return without changing OAuth values', async ({ page }) => {
+test('the Pages site shows the landing page and hands Yahoo callbacks to the app', async ({ page }) => {
   const site = 'https://afoteas.github.io/nbafantasycompanion/'
-  await page.route(`${site}**`, route => {
-    const script = new URL(route.request().url()).pathname.endsWith('/return-to-app.js')
-    return route.fulfill({ path: script ? 'docs/return-to-app.js' : 'docs/index.html' })
+  await page.route(`${site}**`, (route) => {
+    const file = new URL(route.request().url()).pathname.replace('/nbafantasycompanion/', '') || 'index.html'
+    return route.fulfill({ path: `docs/${file}` })
   })
   const link = page.getByRole('link', { name: 'Open Android app' })
   await page.goto(site)
   await expect(link).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Download Android APK' })).toHaveAttribute('href', /releases\/latest\/download\/nbaFantasyCompanion\.apk$/)
+  await expect(page.locator('#docker-cmd')).toContainText('ghcr.io/afoteas/nbafantasycompanion:latest')
+
   await page.goto(`${site}?state=abc&code=a%2Bb%23c&next=unused`)
+  await expect(page.getByRole('heading', { name: 'Win your fantasy week.' })).toBeHidden()
   await expect(link).toHaveAttribute('href',
     'intent://yahoo/callback?state=abc&code=a%2Bb%23c#Intent;scheme=com.nbafantasycompanion.app;package=com.nbafantasycompanion.app;end')
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: 'Copy this address' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('code=a%2Bb%23c')
   await page.goto(`${site}?state=abc&error=access_denied`)
   await expect(link).toHaveAttribute('href', /state=abc&error=access_denied#Intent;/)
 })

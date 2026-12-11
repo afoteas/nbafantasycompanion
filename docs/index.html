@@ -4,19 +4,84 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'">
-    <title>nbaFantasyCompanion</title>
+    <meta name="theme-color" content="#0b1020">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>nbaFantasyCompanion · Yahoo Fantasy Basketball companion</title>
+    <meta name="description" content="Matchup win probabilities, category ranks, schedule grid, usual starters and extended stats for Yahoo Fantasy Basketball.">
+    <link rel="stylesheet" href="./style.css">
     <script defer src="./return-to-app.js"></script>
   </head>
   <body>
+    <header class="topbar">
+      <a class="brand" href="./"><span class="logo">NF</span>nbaFantasyCompanion</a>
+      <a class="ghost" href="https://github.com/afoteas/nbafantasycompanion">GitHub</a>
+    </header>
+
     <main>
-      <h1>nbaFantasyCompanion</h1>
-      <p>Start Yahoo Fantasy Basketball sign-in from the app.</p>
-      <section id="callback" hidden>
-        <h2>Return to your sign-in</h2>
-        <p><a id="open-app">Open Android app</a></p>
-        <p>If the app does not open, or you started on the web, paste the full address of this page into the app. Do not share it.</p>
+      <section id="callback" class="callback" hidden>
+        <div class="card glow">
+          <span class="pill ok">Yahoo approved access</span>
+          <h1>Finish signing in</h1>
+          <p class="muted">Go back to the app to complete sign-in. Nothing is sent to this site.</p>
+          <a id="open-app" class="btn primary block">Open Android app</a>
+          <button id="copy-callback" type="button" class="btn block">Copy this address</button>
+          <p class="small muted">On the web version, or if the app does not open, paste the copied address into the app. Do not share it with anyone.</p>
+        </div>
       </section>
+
+      <div id="landing">
+        <section class="hero">
+          <div>
+            <span class="pill">Yahoo Fantasy Basketball</span>
+            <h1>Win your fantasy week.</h1>
+            <p class="lead">Matchup win probabilities, category ranks, games left, usual starters for all 30 NBA teams and stats Yahoo does not show you.</p>
+            <div class="actions">
+              <a class="btn primary" href="https://github.com/afoteas/nbafantasycompanion/releases/latest/download/nbaFantasyCompanion.apk">Download Android APK</a>
+              <a class="btn" href="#docker">Run with Docker</a>
+            </div>
+            <p class="small muted">Android 8+. No account with us, no backend: you sign in on Yahoo&rsquo;s own page and data stays on your device.</p>
+          </div>
+          <img class="phone" src="./img/matchup.jpg" alt="Matchup screen with category win probabilities" width="390" height="780">
+        </section>
+
+        <section class="features">
+          <article><h3>Matchup forecast</h3><p>Simulated week: chance to win each category, projected score and win probability.</p></article>
+          <article><h3>Category ranks</h3><p>Where every team in your league stands in all nine categories.</p></article>
+          <article><h3>Schedule grid</h3><p>Games left per player and per day, with the daily lineup cap applied.</p></article>
+          <article><h3>Starter tags</h3><p>Usual starters for your team, your opponent, free agents and all NBA teams.</p></article>
+          <article><h3>Deeper stats</h3><p>Last 14 days, per 36, z-scores, TS%, eFG%, usage and more.</p></article>
+          <article><h3>Demo mode</h3><p>Explore every screen with a generated league before connecting Yahoo.</p></article>
+        </section>
+
+        <section class="gallery" aria-label="Screenshots">
+          <figure><img src="./img/ranks.jpg" alt="Category ranks heatmap" width="390" height="780" loading="lazy"><figcaption>Category ranks</figcaption></figure>
+          <figure><img src="./img/players.jpg" alt="Player explorer" width="390" height="780" loading="lazy"><figcaption>Players</figcaption></figure>
+          <figure><img src="./img/starters.jpg" alt="Usual starters per game" width="390" height="780" loading="lazy"><figcaption>Starters</figcaption></figure>
+        </section>
+
+        <section class="install">
+          <div class="card">
+            <h2>Android</h2>
+            <ol>
+              <li>Download the <a href="https://github.com/afoteas/nbafantasycompanion/releases/latest/download/nbaFantasyCompanion.apk">latest APK</a> on your phone.</li>
+              <li>Open it from Downloads and tap <b>Install</b> (allow installs from your browser or Files once).</li>
+              <li>Tap <b>Sign in with Yahoo</b>, or <b>Explore with demo data</b>.</li>
+            </ol>
+            <p class="small muted">All versions: <a href="https://github.com/afoteas/nbafantasycompanion/releases">releases</a>.</p>
+          </div>
+          <div class="card" id="docker">
+            <h2>Web app with Docker</h2>
+            <p class="muted">Runs the latest build on your computer at <code>http://localhost:8080</code>.</p>
+            <div class="code">
+              <pre><code id="docker-cmd">docker run -d --name nbafantasycompanion -p 8080:80 --pull always --restart unless-stopped ghcr.io/afoteas/nbafantasycompanion:latest</code></pre>
+              <button type="button" class="btn small-btn" data-copy="docker-cmd">Copy</button>
+            </div>
+            <p class="small muted">Update later with <code>docker rm -f nbafantasycompanion</code> and the same command.</p>
+          </div>
+        </section>
+      </div>
     </main>
+
+    <footer>Fantasy data provided by Yahoo Fantasy. Not affiliated with Yahoo or the NBA.</footer>
   </body>
 </html>

@@ -1,6 +1,9 @@
 #!/bin/sh
 # Sourced by the nginx image entrypoint before the config template is rendered.
-: "${YAHOO_CLIENT_ID:?YAHOO_CLIENT_ID is required}"
+export YAHOO_CLIENT_ID="${YAHOO_CLIENT_ID:-${DEFAULT_YAHOO_CLIENT_ID:-}}"
+if [ -z "$YAHOO_CLIENT_ID" ]; then
+  echo "nbaFantasyCompanion: no YAHOO_CLIENT_ID; Yahoo sign-in is disabled, demo data still works." >&2
+fi
 export YAHOO_REDIRECT_URI="${YAHOO_REDIRECT_URI:-https://afoteas.github.io/nbafantasycompanion/}"
 
 if [ -n "${YAHOO_CLIENT_SECRET:-}" ]; then
