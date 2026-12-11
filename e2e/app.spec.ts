@@ -74,13 +74,36 @@ test('the Pages callback offers a package-targeted return without changing OAuth
   await expect(link).toHaveAttribute('href', /state=abc&error=access_denied#Intent;/)
 })
 
-test('demo mode lists the demo leagues and opens one', async ({ page }) => {
+test('demo mode walks through matchup, league, schedule, players and starters', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Explore with demo data' }).click()
   await expect(page.getByRole('heading', { name: 'Your leagues' })).toBeVisible()
   await page.getByRole('link', { name: /Demo League · Categories/ }).click()
   await expect(page.getByRole('heading', { name: 'Demo League · Categories' })).toBeVisible()
-  await expect(page.getByText('Demo Dunkers')).toBeVisible()
+
+  await expect(page).toHaveURL(/\/matchup$/)
+  await expect(page.getByTestId('matchup-score')).toHaveText(/\d+–\d+/)
+  await expect(page.getByTestId('cat-tov')).toContainText('TO')
+  await expect(page.getByRole('combobox', { name: 'Matchup' })).toContainText('★ Demo Dunkers vs')
+
+  await page.getByRole('link', { name: 'League', exact: true }).click()
+  await page.getByRole('radio', { name: 'Category ranks' }).click()
+  await expect(page.getByRole('columnheader', { name: 'FG%' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Schedule', exact: true }).click()
+  await expect(page.getByText('NBA teams this week')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Players', exact: true }).click()
+  await page.getByRole('button', { name: 'Free agents' }).click()
+  await page.getByLabel('Search players').fill('BOS')
+  const first = page.locator('tbody button').first()
+  await expect(first).toContainText('BOS')
+  await first.click()
+  await expect(page.getByRole('dialog')).toContainText('Free agent')
+  await page.getByRole('button', { name: 'Close' }).click()
+
+  await page.getByRole('link', { name: 'Starters', exact: true }).click()
+  await expect(page.getByText('Usual starters').first()).toBeVisible()
 })
 
 test('Yahoo sign-in with PKCE discovers leagues and the session survives a reload', async ({ page }) => {

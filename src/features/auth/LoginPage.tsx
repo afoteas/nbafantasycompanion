@@ -22,12 +22,23 @@ export function LoginPage() {
 
   return (
     <section className="mx-auto max-w-md space-y-6 p-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">Sign in</h1>
-        <p className="text-sm text-slate-400">
-          You sign in on Yahoo&apos;s own page; this app never sees your password.
-        </p>
+      <div className="space-y-4 rounded-3xl bg-gradient-to-br from-violet-600/30 via-slate-900 to-orange-500/20 p-5">
+        <h1 className="text-2xl font-bold">Win your fantasy week</h1>
+        <ul className="space-y-1.5 text-sm text-slate-300">
+          {[
+            'Matchup win probability for every category',
+            'Games left and daily lineup counts',
+            'Category ranks across your league',
+            'Usual starters for all 30 NBA teams',
+            'Per-36, last 14 days, z-scores and advanced stats',
+          ].map((f) => (
+            <li key={f} className="flex gap-2"><span className="text-emerald-400">✓</span>{f}</li>
+          ))}
+        </ul>
       </div>
+      <p className="text-sm text-slate-400">
+        Sign in on Yahoo&apos;s own page; this app never sees your password.
+      </p>
 
       <button
         type="button"
@@ -86,7 +97,7 @@ export function LoginPage() {
         </p>
       )}
 
-      <button type="button" onClick={enterDemo} className="w-full text-sm text-slate-400 underline">
+      <button type="button" onClick={enterDemo} className="w-full rounded-lg border border-slate-700 px-4 py-3 text-sm font-medium text-slate-200 hover:bg-slate-900">
         Explore with demo data
       </button>
     </section>

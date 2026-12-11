@@ -1,6 +1,6 @@
 export function Attribution() {
   return (
-    <footer className="p-4 text-center text-xs text-slate-500">
+    <footer className="px-4 pb-24 pt-2 text-center text-[11px] text-slate-600">
       Fantasy data provided by Yahoo Fantasy
     </footer>
   )
