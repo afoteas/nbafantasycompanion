@@ -4,17 +4,19 @@ import { scoreboard } from '../analysis/simulate'
 import { rankTeams } from '../analysis/stats'
 import { Card, Segmented, TeamAvatar } from '../../ui/kit'
 import { pct } from '../../ui/format'
+import { WhatIf } from './WhatIf'
 import { teamByKey, useSnapshot } from './snapshot'
 
-type View = 'standings' | 'ranks' | 'scoreboard'
+type View = 'standings' | 'ranks' | 'scoreboard' | 'whatif'
 
 export function LeagueOverviewPage() {
   const snap = useSnapshot()
   const [view, setView] = useState<View>('standings')
   const options: { value: View; label: string }[] = [
     { value: 'standings', label: 'Standings' },
-    { value: 'ranks', label: 'Category ranks' },
-    ...(snap.matchups.length ? [{ value: 'scoreboard' as View, label: 'Scoreboard' }] : []),
+    { value: 'ranks', label: 'Ranks' },
+    ...(snap.matchups.length ? [{ value: 'scoreboard' as View, label: 'Scores' }] : []),
+    ...(snap.matchups.length && snap.history.length ? [{ value: 'whatif' as View, label: 'What if' }] : []),
   ]
   return (
     <>
@@ -22,6 +24,7 @@ export function LeagueOverviewPage() {
       {view === 'standings' && <Standings />}
       {view === 'ranks' && <CategoryRanks />}
       {view === 'scoreboard' && <Scoreboard />}
+      {view === 'whatif' && <WhatIf />}
     </>
   )
 }

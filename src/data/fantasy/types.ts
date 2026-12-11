@@ -31,6 +31,8 @@ export interface Player {
   last14: StatLine
   /** Fantasy team key, or null for free agents. */
   owner: string | null
+  /** Starts in the team's most recent games, when box scores are available. */
+  recentStarts?: { started: number; games: number; estimated?: boolean }
 }
 
 export interface FantasyTeam {
@@ -54,6 +56,13 @@ export interface WeekSchedule {
   games: NbaGame[][]
 }
 
+export interface WeekResult {
+  week: number
+  matchups: [string, string][]
+  /** Final totals per fantasy team. */
+  totals: Record<string, Totals>
+}
+
 export interface LeagueSnapshot {
   league: League
   week: number
@@ -71,4 +80,11 @@ export interface LeagueSnapshot {
   todayIndex: number
   /** Daily active roster spots. */
   activeSlots: number
+  /** Completed weeks, oldest first. */
+  history: WeekResult[]
+  nbaTeams: string[]
+  /** Where player and schedule data came from. */
+  source: 'espn' | 'generated'
+  /** False when only season averages are known. */
+  hasLast14: boolean
 }

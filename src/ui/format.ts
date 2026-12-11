@@ -12,5 +12,7 @@ export const dayName = (iso: string) =>
 export const dayNumber = (iso: string) => Number(iso.slice(8, 10))
 
 /** Yahoo-style eligibility, e.g. PG/SG, without the G/F umbrella positions. */
-export const positionLabel = (positions: string[]) =>
-  positions.filter((x) => x.length === 2 || x === 'C').join('/')
+export function positionLabel(positions: string[]): string {
+  const specific = positions.filter((x) => x.length === 2 || x === 'C')
+  return (specific.length ? specific : positions).join('/')
+}

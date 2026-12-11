@@ -76,26 +76,34 @@ test('the Pages site shows the landing page and hands Yahoo callbacks to the app
     'intent://yahoo/callback?state=abc&code=a%2Bb%23c#Intent;scheme=com.nbafantasycompanion.app;package=com.nbafantasycompanion.app;end')
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.getByRole('button', { name: 'Copy this address' }).click()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('code=a%2Bb%23c')
+  expect(await page.evaluate('navigator.clipboard.readText()')).toContain('code=a%2Bb%23c')
   await page.goto(`${site}?state=abc&error=access_denied`)
   await expect(link).toHaveAttribute('href', /state=abc&error=access_denied#Intent;/)
 })
 
-test('demo mode walks through matchup, league, schedule, players and starters', async ({ page }) => {
+test('demo mode walks through matchup, league, what-if, schedule, players and starters', async ({ page }) => {
+  // Offline: the demo falls back to fictional players so results are repeatable.
+  await page.route(/espn\.com/, (route) => route.abort())
   await page.goto('/')
   await page.getByRole('button', { name: 'Explore with demo data' }).click()
   await expect(page.getByRole('heading', { name: 'Your leagues' })).toBeVisible()
   await page.getByRole('link', { name: /Demo League · Categories/ }).click()
   await expect(page.getByRole('heading', { name: 'Demo League · Categories' })).toBeVisible()
 
+  await expect(page.getByText('NBA data could not be loaded')).toBeVisible()
   await expect(page).toHaveURL(/\/matchup$/)
   await expect(page.getByTestId('matchup-score')).toHaveText(/\d+–\d+/)
   await expect(page.getByTestId('cat-tov')).toContainText('TO')
   await expect(page.getByRole('combobox', { name: 'Matchup' })).toContainText('★ Demo Dunkers vs')
 
   await page.getByRole('link', { name: 'League', exact: true }).click()
-  await page.getByRole('radio', { name: 'Category ranks' }).click()
+  await page.getByRole('radio', { name: 'Ranks' }).click()
   await expect(page.getByRole('columnheader', { name: 'FG%' })).toBeVisible()
+  await page.getByRole('radio', { name: 'What if' }).click()
+  await expect(page.getByTestId('whatif-week-record')).toHaveText(/^\d+-\d+(-\d+)?$/)
+  await expect(page.getByText('Actual opponent')).toBeVisible()
+  await page.getByRole('button', { name: 'Season' }).click()
+  await expect(page.getByText('What-if standings')).toBeVisible()
 
   await page.getByRole('link', { name: 'Schedule', exact: true }).click()
   await expect(page.getByText('NBA teams this week')).toBeVisible()

@@ -29,6 +29,10 @@ function tinySnapshot(todayIndex: number): LeagueSnapshot {
     schedule: week,
     todayIndex,
     activeSlots: 10,
+    history: [],
+    nbaTeams: ['AAA', 'BBB'],
+    source: 'generated',
+    hasLast14: true,
   }
 }
 

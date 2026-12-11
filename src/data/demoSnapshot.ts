@@ -1,8 +1,11 @@
-import { DEFAULT_POINT_WEIGHTS, NINE_CATS, playerValues } from '../features/analysis/stats'
-import { mulberry32, playDays, defaultRanking, type Rng } from '../features/analysis/simulate'
-import type { FantasyTeam, LeagueSnapshot, NbaGame, Player, StatLine, WeekSchedule } from './fantasy/types'
+import { DEFAULT_POINT_WEIGHTS, NINE_CATS, addTotals, emptyTotals, playerValues } from '../features/analysis/stats'
+import { mulberry32, playDays, defaultRanking, sampleGame, type Rng } from '../features/analysis/simulate'
+import { standingsRecord } from '../features/analysis/whatif'
+import type { FantasyTeam, LeagueSnapshot, NbaGame, Player, StatLine, Totals, WeekResult, WeekSchedule } from './fantasy/types'
+import type { NbaData } from './espn/nbaData'
 import type { League } from './yahoo/leagues'
 import { NBA_TEAMS } from './fantasy/nba'
+import { isoDate, mondayOf, weekdayIndex } from './dates'
 
 
 const FIRST = [
@@ -135,15 +138,6 @@ function nbaPlayers(rng: Rng, teamGames: number): Player[] {
   return players
 }
 
-function mondayOf(date: Date): Date {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
-  return d
-}
-
-const isoDate = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-
 export function demoSchedule(rng: Rng, monday: Date): WeekSchedule {
   const need = new Map(NBA_TEAMS.map((t) => [t, rng() < 0.45 ? 4 : 3]))
   const days: string[] = []
@@ -174,17 +168,49 @@ export function demoSchedule(rng: Rng, monday: Date): WeekSchedule {
 
 const cache = new Map<string, LeagueSnapshot>()
 
-export function demoSnapshot(league: League, now = new Date()): LeagueSnapshot {
+/** Week-by-week pairings: the circle method gives everyone a new opponent each week. */
+export function roundRobin(keys: string[], week: number): [string, string][] {
+  const n = keys.length - (keys.length % 2)
+  if (n < 2) return []
+  const ring = keys.slice(1, n)
+  const r = (week - 1) % (n - 1)
+  const rotated = [...ring.slice(ring.length - r), ...ring.slice(0, ring.length - r)]
+  const order = [keys[0], ...rotated]
+  return Array.from({ length: n / 2 }, (_, i) => [order[i], order[n - 1 - i]] as [string, string])
+}
+
+function pastWeek(players: Player[], teamKeys: string[], rng: Rng): Record<string, Totals> {
+  const out: Record<string, Totals> = Object.fromEntries(teamKeys.map((k) => [k, emptyTotals()]))
+  for (const p of players) {
+    if (!p.owner) continue
+    const games = rng() < 0.45 ? 4 : 3
+    for (let g = 0; g < games; g++) {
+      // Rest days, minor injuries and bench decisions.
+      if (rng() < 0.12) continue
+      addTotals(out[p.owner], sampleGame(p.season, rng))
+    }
+  }
+  return out
+}
+
+/**
+ * A complete fantasy league for demo mode. With real NBA data the players, schedule and
+ * starters are real; teams, rosters and results are always simulated.
+ */
+export function demoSnapshot(league: League, now = new Date(), nba?: NbaData): LeagueSnapshot {
   const monday = mondayOf(now)
-  const cacheKey = `${league.key}|${isoDate(monday)}|${now.getDay()}`
+  const cacheKey = `${league.key}|${isoDate(monday)}|${now.getDay()}|${nba ? nba.fetchedAt : 'generated'}`
   const hit = cache.get(cacheKey)
   if (hit) return hit
 
   const rng = mulberry32(hash(league.key))
-  const week = league.currentWeek ?? 1
   const numTeams = league.numTeams ?? 12
   const points = league.scoringType === 'headpoint'
-  const players = nbaPlayers(rng, Math.round((week - 1) * 3.4 + 2))
+  const realGp = nba ? Math.max(...nba.players.map((p) => p.season.gp)) : 0
+  const week = nba ? Math.max(1, Math.round(realGp / 3.4) + 1) : league.currentWeek ?? 1
+  const players: Player[] = nba
+    ? nba.players.map((p) => ({ ...p, owner: null }))
+    : nbaPlayers(rng, Math.round((week - 1) * 3.4 + 2))
   const myIndex = Math.max(0, Number(league.myTeam?.key.split('.t.')[1] ?? 1) - 1) % numTeams
 
   const teams: FantasyTeam[] = Array.from({ length: numTeams }, (_, i) => ({
@@ -194,12 +220,6 @@ export function demoSnapshot(league: League, now = new Date()): LeagueSnapshot {
     wins: 0, losses: 0, ties: 0,
     color: COLORS[i % COLORS.length],
   }))
-  for (const t of teams) {
-    const total = points ? week - 1 : (week - 1) * NINE_CATS.length
-    t.wins = Math.round(total * between(rng, 0.3, 0.68))
-    t.ties = points ? 0 : Math.round((total - t.wins) * between(rng, 0, 0.12))
-    t.losses = total - t.wins - t.ties
-  }
 
   // Snake draft by value so rosters look like a real league.
   const values = playerValues(players, NINE_CATS)
@@ -216,25 +236,33 @@ export function demoSnapshot(league: League, now = new Date()): LeagueSnapshot {
     p.owner = team
   }
 
-  const order = shuffle(teams.map((t) => t.key), rng)
-  const matchups: [string, string][] = league.scoringType === 'roto' ? [] : Array.from(
-    { length: Math.floor(numTeams / 2) }, (_, i) => [order[2 * i], order[2 * i + 1]] as [string, string],
-  )
+  const keys = shuffle(teams.map((t) => t.key), rng)
+  const roto = league.scoringType === 'roto'
+  const history: WeekResult[] = Array.from({ length: week - 1 }, (_, i) => ({
+    week: i + 1,
+    matchups: roto ? [] : roundRobin(keys, i + 1),
+    totals: pastWeek(players, keys, rng),
+  }))
 
   const snap: LeagueSnapshot = {
-    league,
+    league: { ...league, currentWeek: week },
     week,
     categories: NINE_CATS,
     pointWeights: points ? DEFAULT_POINT_WEIGHTS : undefined,
     teams,
     myTeamKey: teams[myIndex].key,
     players,
-    matchups,
+    matchups: roto ? [] : roundRobin(keys, week),
     current: {},
-    schedule: demoSchedule(rng, monday),
-    todayIndex: (now.getDay() + 6) % 7,
+    schedule: nba ? nba.schedule : demoSchedule(rng, monday),
+    todayIndex: weekdayIndex(now),
     activeSlots: 10,
+    history,
+    nbaTeams: nba ? nba.teams : NBA_TEAMS,
+    source: nba ? 'espn' : 'generated',
+    hasLast14: !nba,
   }
+  for (const t of teams) Object.assign(t, standingsRecord(snap, t.key))
   const rank = defaultRanking(snap)
   const played = snap.schedule.days.map((_, i) => i).filter((i) => i < snap.todayIndex)
   for (const t of teams) snap.current[t.key] = playDays(snap, t.key, played, rank, rng)

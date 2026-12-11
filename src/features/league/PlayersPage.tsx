@@ -108,7 +108,7 @@ export function PlayersPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Segmented label="Stat window" value={statWindow} onChange={setStatWindow} options={[{ value: 'season', label: 'Season' }, { value: 'last14', label: 'Last 14' }]} />
+        <Segmented label="Stat window" value={statWindow} onChange={setStatWindow} options={[{ value: 'season', label: 'Season' }, ...(snap.hasLast14 ? [{ value: 'last14' as Window, label: 'Last 14' }] : [])]} />
         <Segmented label="Stat mode" value={mode} onChange={setMode} options={[{ value: 'avg', label: 'Avg' }, { value: 'p36', label: 'Per 36' }, ...(snap.pointWeights ? [] : [{ value: 'z' as Mode, label: 'Z' }])]} />
       </div>
 
@@ -167,7 +167,7 @@ export function PlayersPage() {
         <button type="button" onClick={() => setLimit(limit + 50)} className="w-full rounded-xl bg-slate-900 py-2 text-sm text-slate-300">Show more</button>
       )}
       <p className="px-1 text-xs text-slate-500">
-        <b className="text-emerald-300">S</b> usual starter (started at least half his games) · <b>B</b> bench.
+        <b className="text-emerald-300">S</b> usual starter ({snap.source === 'espn' ? 'started at least two of his team\u2019s last three games' : 'started at least half his games'}) · <b>B</b> bench.
         {snap.pointWeights ? ' FP/G uses your league scoring.' : ' Value is the sum of category z-scores against the top fantasy players.'}
       </p>
       {selected && <PlayerSheet player={selected} onClose={() => setSelected(null)} />}

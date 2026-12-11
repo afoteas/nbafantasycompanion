@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import type { Player } from '../../data/fantasy/types'
-import { NBA_TEAMS } from '../../data/fantasy/nba'
 import { activeOnDay, defaultRanking } from '../analysis/simulate'
 import { gameFor, isPlayable, isUsualStarter, opponentLabel, opponentOf } from '../analysis/stats'
 import { Card, InjuryTag, SectionTitle, Segmented, StarterTag } from '../../ui/kit'
@@ -101,7 +100,7 @@ export function SchedulePage() {
 function NbaWeek() {
   const snap = useSnapshot()
   const { days, games } = snap.schedule
-  const rows = NBA_TEAMS.map((team) => {
+  const rows = snap.nbaTeams.map((team) => {
     const played = days.map((_, d) => gameFor(team, games[d]))
     const left = played.filter((g, d) => g && d >= snap.todayIndex).length
     return { team, played, left, total: played.filter(Boolean).length }

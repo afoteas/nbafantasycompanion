@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import type { Player } from '../../data/fantasy/types'
-import { NBA_TEAMS } from '../../data/fantasy/nba'
 import { gameFor, opponentOf, usualStarters } from '../analysis/stats'
 import { Card, InjuryTag } from '../../ui/kit'
 import { dayName, dayNumber, positionLabel } from '../../ui/format'
@@ -13,7 +12,7 @@ export function StartersPage() {
   const [selected, setSelected] = useState<Player | null>(null)
   const games = snap.schedule.games[day] ?? []
   const opponent = opponentOf(snap, snap.myTeamKey)
-  const idle = NBA_TEAMS.filter((t) => !gameFor(t, games))
+  const idle = snap.nbaTeams.filter((t) => !gameFor(t, games))
 
   const tag = (p: Player) => {
     if (p.owner === snap.myTeamKey) return <span className="rounded bg-violet-500/25 px-1 text-[10px] font-bold text-violet-200">MINE</span>
@@ -83,8 +82,10 @@ export function StartersPage() {
 
       {idle.length > 0 && <p className="px-1 text-xs text-slate-500">No game: {idle.join(', ')}</p>}
       <p className="px-1 text-xs text-slate-500">
-        Usual starters are each team&apos;s five most frequent starters this season. When a starter is out, NEXT is the healthy player most likely to take the minutes.
-        Confirmed lineups arrive with live data.
+        {snap.source === 'espn'
+          ? 'Usual starters come from each team\u2019s last three box scores (started at least two). '
+          : 'Usual starters are each team\u2019s five most frequent starters this season. '}
+        When a starter is out, NEXT is the healthy player most likely to take the minutes.
       </p>
       {selected && <PlayerSheet player={selected} onClose={() => setSelected(null)} />}
     </>

@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { Link, Navigate, NavLink, Outlet, useParams } from 'react-router-dom'
 import { useSession } from '../../auth/context'
 import { demoSnapshot } from '../../data/demoSnapshot'
+import { loadNbaData } from '../../data/espn/nbaData'
 import { isSupportedScoring, scoringLabel, type League } from '../../data/yahoo/leagues'
 import { Card, Icon, type IconName } from '../../ui/kit'
 import { rememberLeague } from '../leagues/selectedLeague'
@@ -20,7 +22,19 @@ export function LeagueShell() {
   const { status } = useSession()
   const { data, isPending } = useLeagues()
   const league = data?.find((l) => l.key === leagueKey)
-  const snapshot = useMemo(() => (league && status === 'demo' ? demoSnapshot(league) : null), [league, status])
+  const demo = status === 'demo'
+  const nba = useQuery({
+    queryKey: ['nba-data'],
+    queryFn: () => loadNbaData(),
+    enabled: demo,
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
+  const nbaSettled = !demo || nba.isSuccess || nba.isError
+  const snapshot = useMemo(
+    () => (league && demo && nbaSettled ? demoSnapshot(league, new Date(), nba.data) : null),
+    [league, demo, nbaSettled, nba.data],
+  )
 
   useEffect(() => {
     if (league) void rememberLeague(league.key)
@@ -28,6 +42,8 @@ export function LeagueShell() {
 
   if (isPending) return <p className="p-6 text-slate-400">Loading…</p>
   if (!league) return <Navigate to="/leagues" replace state={{ pick: true }} />
+  if (!nbaSettled) return <p className="p-6 text-slate-400">Loading NBA players, schedule and starters…</p>
+  const week = snapshot?.week ?? league.currentWeek
 
   return (
     <div>
@@ -35,7 +51,7 @@ export function LeagueShell() {
         <div className="min-w-0">
           <h1 className="truncate text-lg font-semibold">{league.name}</h1>
           <p className="truncate text-xs text-slate-400">
-            {league.currentWeek ? `Week ${league.currentWeek} · ` : ''}{scoringLabel(league.scoringType)}
+            {week ? `Week ${week} · ` : ''}{scoringLabel(league.scoringType)}
           </p>
         </div>
         <Link to="/leagues" state={{ pick: true }} aria-label="Switch league" className="rounded-full bg-slate-900 p-2 text-slate-300">
@@ -44,6 +60,13 @@ export function LeagueShell() {
       </div>
 
       <div className="mx-auto max-w-3xl space-y-4 p-4">
+        {snapshot && (
+          <p className={`rounded-xl px-3 py-2 text-xs ${snapshot.source === 'espn' ? 'bg-emerald-500/10 text-emerald-200' : 'bg-amber-500/10 text-amber-200'}`}>
+            {snapshot.source === 'espn'
+              ? 'Real NBA players, stats, schedule, injuries and starters (ESPN). Fantasy teams and results are simulated.'
+              : 'NBA data could not be loaded, so players are fictional. Check your connection and reopen the league.'}
+          </p>
+        )}
         {snapshot ? <Outlet context={snapshot} /> : <LivePending league={league} />}
       </div>
 

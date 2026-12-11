@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import type { Player, StatLine } from '../../data/fantasy/types'
-import { derivedStats, fantasyPoints, gameFor, isUsualStarter, opponentLabel, per36, playerValues } from '../analysis/stats'
+import { derivedStats, fantasyPoints, gameFor, isUsualStarter, startsLabel, opponentLabel, per36, playerValues } from '../analysis/stats'
 import { Icon, InjuryTag, StarterTag } from '../../ui/kit'
 import { dayName, positionLabel } from '../../ui/format'
 import { teamByKey, useSnapshot } from './snapshot'
@@ -22,7 +22,7 @@ export function PlayerSheet({ player, onClose }: { player: Player; onClose: () =
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const rows: [string, StatLine][] = [['Season', player.season], ['Last 14', player.last14], ['Per 36', per36(player.season)]]
+  const rows: [string, StatLine][] = [['Season', player.season], ...(snap.hasLast14 ? [['Last 14', player.last14] as [string, StatLine]] : []), ['Per 36', per36(player.season)]]
 
   return (
     <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
@@ -44,7 +44,7 @@ export function PlayerSheet({ player, onClose }: { player: Player; onClose: () =
               {player.nbaTeam} · {positionLabel(player.positions)} · {owner ? owner.name : 'Free agent'}
             </p>
             <p className="text-xs text-slate-500">
-              Started {player.season.gs} of {player.season.gp} games · {isUsualStarter(player) ? 'usual starter' : 'usually off the bench'}
+              {startsLabel(player)} · {isUsualStarter(player) ? 'usual starter' : 'usually off the bench'}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-full bg-slate-800 p-2"><Icon name="close" className="h-4 w-4" /></button>

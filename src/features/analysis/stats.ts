@@ -62,7 +62,19 @@ export function fantasyPoints(t: Totals, weights: Partial<Record<CountKey, numbe
 
 export const isPlayable = (p: Player) => p.injury !== 'O' && p.injury !== 'INJ'
 
-export const isUsualStarter = (p: Player) => p.season.gp > 0 && p.season.gs / p.season.gp >= 0.5
+/** Share of games started: recent box scores when known, otherwise the season. */
+export function startShare(p: Player): number {
+  if (p.recentStarts) return p.recentStarts.games > 0 ? p.recentStarts.started / p.recentStarts.games : 0
+  return p.season.gp > 0 ? p.season.gs / p.season.gp : 0
+}
+
+export const isUsualStarter = (p: Player) => startShare(p) >= 0.5
+
+export function startsLabel(p: Player): string {
+  if (p.recentStarts?.estimated) return `No recent games; estimated from ${p.season.min.toFixed(1)} minutes a game`
+  if (p.recentStarts) return `Started ${p.recentStarts.started} of his last ${p.recentStarts.games} games played`
+  return `Started ${p.season.gs} of ${p.season.gp} games`
+}
 
 export function gameFor(team: string, games: NbaGame[]): NbaGame | undefined {
   return games.find((g) => g.home === team || g.away === team)
@@ -174,6 +186,6 @@ export function opponentOf(snap: LeagueSnapshot, teamKey: string): string | unde
 export function usualStarters(players: Player[], team: string): Player[] {
   return players
     .filter((p) => p.nbaTeam === team)
-    .sort((a, b) => b.season.gs - a.season.gs || b.season.min - a.season.min)
+    .sort((a, b) => startShare(b) - startShare(a) || b.season.min - a.season.min)
     .slice(0, 5)
 }
