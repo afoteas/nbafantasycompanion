@@ -28,3 +28,6 @@ export function positionLabel(positions: string[]): string {
   const specific = positions.filter(isCourtPosition)
   return (specific.length ? specific : positions).join('/') || '—'
 }
+
+export const teamInitials = (name: string) =>
+  name.split(/\s+/).filter((w) => /[A-Za-z]/.test(w[0] ?? '')).slice(0, 2).map((w) => w[0]).join('').toUpperCase()

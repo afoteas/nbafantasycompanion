@@ -107,18 +107,35 @@ test('demo mode walks through matchup, league, what-if, schedule, players and st
 
   await page.getByRole('link', { name: 'Schedule', exact: true }).click()
   await expect(page.getByText('NBA teams this week')).toBeVisible()
+  const fantasyTeam = page.getByRole('combobox', { name: 'Fantasy team' })
+  const otherTeam = (await fantasyTeam.locator('option').nth(2).textContent())!.split(' · ')[0]
+  await fantasyTeam.selectOption({ index: 2 })
+  await expect(page.getByText(`${otherTeam} vs `)).toBeVisible()
 
   await page.getByRole('link', { name: 'Players', exact: true }).click()
-  await page.getByRole('button', { name: 'Free agents' }).click()
+  await page.getByRole('combobox', { name: 'Owner' }).selectOption('fa')
   await page.getByLabel('Search players').fill('BOS')
   const first = page.locator('tbody button').first()
   await expect(first).toContainText('BOS')
   await first.click()
   await expect(page.getByRole('dialog')).toContainText('Free agent')
+  await page.getByRole('button', { name: 'What do these mean?' }).click()
+  await expect(page.getByText('True shooting percentage')).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
 
   await page.getByRole('link', { name: 'Starters', exact: true }).click()
   await expect(page.getByText('Usual starters').first()).toBeVisible()
+  await page.getByRole('button', { name: /depth chart$/ }).first().click()
+  const depthChart = page.getByRole('dialog', { name: /depth chart$/ })
+  await expect(depthChart).toContainText('Simulated roster')
+  await expect(depthChart.getByRole('rowheader', { name: 'PG' })).toBeVisible()
+  await depthChart.locator('tbody button:enabled').first().click()
+  await expect(page.getByRole('dialog')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(depthChart).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(depthChart).toBeHidden()
 })
 
 test('Yahoo sign-in with PKCE discovers leagues and the session survives a reload', async ({ page }) => {

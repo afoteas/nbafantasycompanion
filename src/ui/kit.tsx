@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { FantasyTeam, Injury } from '../data/fantasy/types'
+import { teamInitials } from './format'
 
 const PATHS = {
   matchup: 'M4 5h6v14H4zM14 5h6v14h-6zM12 3v18',
@@ -12,6 +13,7 @@ const PATHS = {
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   close: 'M6 6l12 12M18 6L6 18',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.3M12 16.8v.2',
 } as const
 
 export type IconName = keyof typeof PATHS
@@ -25,10 +27,9 @@ export function Icon({ name, className = 'h-5 w-5' }: { name: IconName; classNam
 }
 
 export function TeamAvatar({ team, size = 'h-10 w-10 text-sm' }: { team: Pick<FantasyTeam, 'name' | 'color'>; size?: string }) {
-  const initials = team.name.split(/\s+/).filter((w) => /[A-Za-z]/.test(w[0] ?? '')).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
   return (
     <span className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white shadow ${size}`} style={{ background: team.color }}>
-      {initials}
+      {teamInitials(team.name)}
     </span>
   )
 }

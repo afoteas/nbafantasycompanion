@@ -2,18 +2,20 @@ import { useMemo, useState } from 'react'
 import type { Player } from '../../data/fantasy/types'
 import { activeOnDay, defaultRanking } from '../analysis/simulate'
 import { gameFor, isPlayable, isUsualStarter, opponentLabel, opponentOf } from '../analysis/stats'
-import { Card, InjuryTag, SectionTitle, Segmented, StarterTag } from '../../ui/kit'
+import { Card, InjuryTag, SectionTitle, StarterTag } from '../../ui/kit'
 import { dayName, dayNumber, positionLabel } from '../../ui/format'
+import { FantasyTeamOptions } from './fantasyTeams'
 import { PlayerSheet } from './PlayerSheet'
 import { teamByKey, useSnapshot } from './snapshot'
 
 export function SchedulePage() {
   const snap = useSnapshot()
-  const opponent = opponentOf(snap, snap.myTeamKey)
-  const [side, setSide] = useState<'me' | 'opp'>('me')
+  const teams = teamByKey(snap)
+  const [picked, setPicked] = useState(snap.myTeamKey)
   const [selected, setSelected] = useState<Player | null>(null)
-  const teamKey = side === 'opp' && opponent ? opponent : snap.myTeamKey
-  const team = teamByKey(snap).get(teamKey)!
+  const teamKey = teams.has(picked) ? picked : snap.myTeamKey
+  const team = teams.get(teamKey)!
+  const opponent = teams.get(opponentOf(snap, teamKey) ?? '')
   const rank = useMemo(() => defaultRanking(snap), [snap])
   const { days, games } = snap.schedule
 
@@ -24,15 +26,17 @@ export function SchedulePage() {
 
   return (
     <>
-      {opponent && (
-        <Segmented
-          label="Roster"
-          value={side}
-          onChange={setSide}
-          options={[{ value: 'me', label: 'My team' }, { value: 'opp', label: 'Opponent' }]}
-        />
-      )}
-      <SectionTitle aside={`${team.name}`}>Week {snap.week}</SectionTitle>
+      <label className="block">
+        <span className="sr-only">Fantasy team</span>
+        <select
+          value={teamKey}
+          onChange={(e) => setPicked(e.target.value)}
+          className="w-full rounded-xl border border-white/5 bg-slate-900 px-3 py-2 text-sm"
+        >
+          <FantasyTeamOptions />
+        </select>
+      </label>
+      <SectionTitle aside={opponent ? `${team.name} vs ${opponent.name}` : team.name}>Week {snap.week}</SectionTitle>
       <Card className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>

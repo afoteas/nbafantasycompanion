@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseBoxScoreStarters, parseDepthChart } from './lineups'
+import { parseBoxScoreStarters, parseDepthChart, projectStarters } from './lineups'
 import { parseInjuries, parsePlayers, parseRoster, parseScoreboard } from './parse'
 
 const byAthleteFixture = {
@@ -33,7 +33,7 @@ describe('ESPN parsers', () => {
       pf: { athletes: [entry('Kuzma', 'Out'), entry('Ware'), entry('Dieng')] },
       c: { athletes: [entry('Ware'), entry('Turner', 'Out')] },
     }
-    const project = () => parseDepthChart({ depthchart: [{ positions }] })
+    const project = () => projectStarters(parseDepthChart({ depthchart: [{ positions }] }))
     expect(project().map((s) => [s.position, s.player?.name, s.out])).toEqual([
       ['PG', 'Rollins', undefined], ['SG', 'Herro', undefined], ['SF', 'Jaquez', undefined],
       ['PF', 'Dieng', 'Kuzma'], ['C', 'Ware', undefined],
@@ -43,6 +43,17 @@ describe('ESPN parsers', () => {
     expect(project()[4]).toMatchObject({ player: { name: 'Ware' }, out: 'Turner' })
     positions.c.athletes = [entry('Turner', 'Out'), entry('Sims', 'Suspension'), entry('Dieng')]
     expect(project()[4]).toEqual({ position: 'C', player: undefined, out: 'Turner' })
+  })
+
+  it('keeps every ranked player of the depth chart in ESPN order, including injured ones', () => {
+    const chart = parseDepthChart({ depthchart: [{ positions: {
+      pf: { athletes: [entry('Kuzma', 'Out'), entry('Ware'), entry('Dieng'), entry('Portis')] },
+      c: { athletes: [entry('Ware'), entry('Turner', 'Day-To-Day')] },
+    } }] })
+    expect(chart.map((r) => [r.position, r.players.map((p) => `${p.name}${p.injury ? `:${p.injury}` : ''}`)])).toEqual([
+      ['PG', []], ['SG', []], ['SF', []], ['PF', ['Kuzma:O', 'Ware', 'Dieng', 'Portis']], ['C', ['Ware', 'Turner:GTD']],
+    ])
+    expect(() => parseDepthChart({ depthchart: [{ positions: {} }] })).toThrow('no ranked players')
   })
 
   it('uses the five recorded starters for a finished game, not a bench player or an incomplete lineup', () => {

@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
 import { COURT_POSITIONS, type CourtPosition } from '../../data/fantasy/nba'
 import type { Player, StatLine } from '../../data/fantasy/types'
-import { fantasyPoints, gameFor, isUsualStarter, opponentLabel, opponentOf, per36, playerValues } from '../analysis/stats'
+import { fantasyPoints, gameFor, isUsualStarter, opponentLabel, per36, playerValues } from '../analysis/stats'
 import { Card, Chip, Icon, InjuryTag, Segmented, StarterTag } from '../../ui/kit'
 import { positionLabel, tipoffTime } from '../../ui/format'
+import { FantasyTeamOptions } from './fantasyTeams'
 import { PlayerSheet } from './PlayerSheet'
 import { teamByKey, useSnapshot } from './snapshot'
 
-type Owner = 'all' | 'mine' | 'opp' | 'fa'
+/** 'all', 'fa' (free agents) or a fantasy team key. */
+type Owner = string
 type Mode = 'avg' | 'p36' | 'z'
 type Window = 'season' | 'last14'
 
@@ -28,8 +30,7 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}`
 export function PlayersPage() {
   const snap = useSnapshot()
   const teams = teamByKey(snap)
-  const opponent = opponentOf(snap, snap.myTeamKey)
-  const [owner, setOwner] = useState<Owner>('all')
+  const [picked, setPicked] = useState<Owner>('all')
   const [pos, setPos] = useState<'all' | CourtPosition>('all')
   const [statWindow, setStatWindow] = useState<Window>('season')
   const [mode, setMode] = useState<Mode>('avg')
@@ -65,9 +66,9 @@ export function PlayersPage() {
 
   const line = (p: Player) => (mode === 'p36' ? per36(p[statWindow]) : p[statWindow])
   const needle = query.trim().toLowerCase()
+  const owner = picked === 'all' || picked === 'fa' || teams.has(picked) ? picked : 'all'
   const rows = snap.players
-    .filter((p) =>
-      owner === 'all' ? true : owner === 'mine' ? p.owner === snap.myTeamKey : owner === 'opp' ? p.owner === opponent : p.owner === null)
+    .filter((p) => owner === 'all' || (owner === 'fa' ? p.owner === null : p.owner === owner))
     .filter((p) => pos === 'all' || p.positions.includes(pos))
     .filter((p) => !today || gameFor(p.nbaTeam, todayGames))
     .filter((p) => !startersOnly || isUsualStarter(p))
@@ -95,11 +96,22 @@ export function PlayersPage() {
         />
       </label>
 
+      <label className="block">
+        <span className="sr-only">Owner</span>
+        <select
+          value={owner}
+          onChange={(e) => setPicked(e.target.value)}
+          className="w-full rounded-xl border border-white/5 bg-slate-900 px-3 py-2 text-sm"
+        >
+          <option value="all">All players</option>
+          <option value="fa">Free agents</option>
+          <optgroup label="Fantasy teams">
+            <FantasyTeamOptions />
+          </optgroup>
+        </select>
+      </label>
+
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
-        {([['all', 'All'], ['mine', 'My team'], ...(opponent ? [['opp', 'Opponent']] : []), ['fa', 'Free agents']] as [Owner, string][]).map(([v, l]) => (
-          <Chip key={v} active={owner === v} onClick={() => setOwner(v)}>{l}</Chip>
-        ))}
-        <span className="w-px shrink-0 bg-slate-800" />
         {(['all', ...COURT_POSITIONS] as const).map((v) => (
           <Chip key={v} active={pos === v} onClick={() => setPos(v)}>{v === 'all' ? 'All pos' : v}</Chip>
         ))}

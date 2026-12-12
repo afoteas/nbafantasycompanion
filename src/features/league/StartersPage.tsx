@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { LineupSlot } from '../../data/espn/lineups'
-import { fetchBoxLineups, fetchDepthLineup } from '../../data/espn/nbaData'
+import { projectStarters, type LineupSlot } from '../../data/espn/lineups'
+import { fetchBoxLineups } from '../../data/espn/nbaData'
 import type { Player } from '../../data/fantasy/types'
-import { gameFor, opponentOf, usualStarters } from '../analysis/stats'
+import { gameFor, usualStarters } from '../analysis/stats'
 import { Card, InjuryTag } from '../../ui/kit'
 import { dayName, dayNumber, positionLabel } from '../../ui/format'
+import { DepthChartSheet } from './DepthChartSheet'
+import { OwnerTag } from './fantasyTeams'
 import { PlayerSheet } from './PlayerSheet'
 import { useSnapshot } from './snapshot'
+import { useDepthChart } from './useDepthChart'
 
 export function StartersPage() {
   const snap = useSnapshot()
@@ -15,6 +18,7 @@ export function StartersPage() {
   const selectedIndex = selectedDate ? snap.schedule.days.indexOf(selectedDate) : -1
   const day = selectedIndex < 0 ? snap.todayIndex : selectedIndex
   const [selected, setSelected] = useState<Player | null>(null)
+  const [depthTeam, setDepthTeam] = useState<string | null>(null)
   const games = snap.schedule.games[day] ?? []
   const idle = snap.nbaTeams.filter((t) => !gameFor(t, games))
 
@@ -43,49 +47,64 @@ export function StartersPage() {
             <span>Away</span><span>{snap.source === 'generated' ? 'Usual starters' : g.boxScoreId ? 'Box score starters' : 'Projected starters'}</span><span>Home</span>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <TeamLineup team={g.away} boxScoreId={g.boxScoreId} onSelect={setSelected} />
-            <TeamLineup team={g.home} boxScoreId={g.boxScoreId} onSelect={setSelected} right />
+            <TeamLineup team={g.away} boxScoreId={g.boxScoreId} onSelect={setSelected} onDepth={setDepthTeam} />
+            <TeamLineup team={g.home} boxScoreId={g.boxScoreId} onSelect={setSelected} onDepth={setDepthTeam} right />
           </div>
         </Card>
       ))}
 
-      {idle.length > 0 && <p className="px-1 text-xs text-slate-500">No game: {idle.join(', ')}</p>}
+      {idle.length > 0 && (
+        <p className="px-1 text-xs text-slate-500">
+          No game:{' '}
+          {idle.map((t, i) => (
+            <span key={t}>
+              {i > 0 && ', '}
+              <button type="button" onClick={() => setDepthTeam(t)} aria-label={`${t} depth chart`} className="underline decoration-slate-700 underline-offset-2">{t}</button>
+            </span>
+          ))}
+        </p>
+      )}
       <p className="px-1 text-xs text-slate-500">
         {snap.source === 'espn'
           ? 'Projections use the current ESPN depth chart at each position. They are not confirmed starters. Completed games show who actually started.'
           : 'Usual starters are based on the simulated season. There is no injury replacement projection.'}
+        {' '}Tap a team for its full depth chart.
       </p>
       {selected && <PlayerSheet player={selected} onClose={() => setSelected(null)} />}
+      {depthTeam && <DepthChartSheet key={depthTeam} team={depthTeam} onClose={() => setDepthTeam(null)} />}
     </>
   )
 }
 
-function TeamLineup({ team, boxScoreId, right, onSelect }: {
-  team: string; boxScoreId?: string; right?: boolean; onSelect: (p: Player) => void
+function TeamLineup({ team, boxScoreId, right, onSelect, onDepth }: {
+  team: string; boxScoreId?: string; right?: boolean; onSelect: (p: Player) => void; onDepth: (team: string) => void
 }) {
   const snap = useSnapshot()
   const live = snap.source === 'espn'
-  const query = useQuery({
-    queryKey: boxScoreId ? ['nba-box-starters', boxScoreId] : ['nba-depth', team],
-    queryFn: () => boxScoreId ? fetchBoxLineups(boxScoreId) : fetchDepthLineup(team),
-    enabled: live,
-    staleTime: boxScoreId ? Infinity : 5 * 60_000,
+  const box = useQuery({
+    queryKey: ['nba-box-starters', boxScoreId],
+    queryFn: () => fetchBoxLineups(boxScoreId!),
+    enabled: live && !!boxScoreId,
+    staleTime: Infinity,
     retry: 1,
   })
-  const lineup = query.data?.[team]
+  const depth = useDepthChart(team, live && !boxScoreId)
+  const query = boxScoreId ? box : depth
+  const lineup = boxScoreId ? box.data?.[team] : depth.data && projectStarters(depth.data)
   const pending = live && query.isPending && query.fetchStatus === 'fetching'
   const slots: LineupSlot[] = lineup ?? (pending || boxScoreId ? [] : usualStarters(snap.players, team)
     .map((p) => ({ position: positionLabel(p.positions).split('/')[0], player: p })))
-  const opponent = opponentOf(snap, snap.myTeamKey)
-  const tag = (p: Player) => {
-    if (p.owner === snap.myTeamKey) return <span className="rounded bg-violet-500/25 px-1 text-[10px] font-bold text-violet-200">MINE</span>
-    if (opponent && p.owner === opponent) return <span className="rounded bg-orange-500/20 px-1 text-[10px] font-bold text-orange-200">OPP</span>
-    if (!p.owner) return <span className="rounded bg-emerald-500/20 px-1 text-[10px] font-bold text-emerald-200">FA</span>
-    return null
-  }
   return (
     <div className={`min-w-0 space-y-1 ${right ? 'text-right' : ''}`}>
-      <div className="text-sm font-bold">{team}</div>
+      <button
+        type="button"
+        onClick={() => onDepth(team)}
+        aria-label={`${team} depth chart`}
+        className={`flex items-baseline gap-1.5 ${right ? 'ml-auto flex-row-reverse' : ''}`}
+      >
+        <span className="text-sm font-bold">{team}</span>
+        <span className="text-[10px] text-violet-300">Depth chart ›</span>
+      </button>
       {pending && <p className="text-xs text-slate-500">Loading starters…</p>}
       {live && !pending && !lineup && <p className="text-xs text-amber-200">{boxScoreId ? 'Box score starters unavailable.' : `Depth chart unavailable. ${slots.length ? 'Showing recent starters only.' : 'No recent starters available.'}`}</p>}
       {lineup && query.isRefetchError && <p className="text-xs text-amber-200">Refresh failed. Showing the last loaded lineup.</p>}
@@ -97,7 +116,7 @@ function TeamLineup({ team, boxScoreId, right, onSelect }: {
               <span className="w-7 shrink-0 text-[10px] text-slate-500">{position || '—'}</span>
               <span className="truncate">{player?.name ?? 'Unfilled'}</span>
               <InjuryTag injury={player?.injury} />
-              {p && tag(p)}
+              {p && <OwnerTag player={p} />}
             </button>
             {out && <p className="text-[10px] text-amber-200">{player ? 'For' : 'Out:'} {out}{player && ' (out)'}</p>}
           </div>

@@ -8,7 +8,9 @@ Android-first companion app for Yahoo Fantasy Basketball, also available on the 
 
 NBA games are listed under their U.S. scoreboard date. **NBA today** and **Team plays today** use U.S. Eastern Time. Tipoff times are local to your device: a Friday NBA game starting at 03:00 Saturday in Greece stays under **Friday** and shows **Sat 03:00 local**. A scheduled team game does not confirm the player will appear.
 
-**Starters** shows projections from ESPN's current depth chart by position. If the first choice is out, the app shows the next available player listed at that position, not the highest-minute player on the bench. Completed games show actual starters from the ESPN box score. The **S** badge on other screens describes a player's usual role, not a confirmed start.
+**Starters** shows projections from ESPN's current depth chart by position. If the first choice is out, the app shows the next available player listed at that position, not the highest-minute player on the bench. Completed games show actual starters from the ESPN box score. Tap a team name to open its full **depth chart**, with every player ranked at each position, his fantasy owner and the team's games this week. The **S** badge on other screens describes a player's usual role, not a confirmed start.
+
+**Schedule** and **Players** can show any fantasy team in the league, not only yours and your opponent's. In a player's profile, **What do these mean?** explains each advanced stat and compares it with the league average.
 
 Player profiles and filters use **PG, SG, SF, PF and C** from ESPN Fantasy, including secondary eligible positions. These are not Yahoo league eligibility rules. Completed games show the position recorded for that game, which can differ from a player's fantasy positions. If ESPN only reports G or F, the app keeps that label rather than guessing.
 

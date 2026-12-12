@@ -1,3 +1,5 @@
+import type { DepthRow } from '../../data/espn/lineups'
+import { COURT_POSITIONS, isCourtPosition } from '../../data/fantasy/nba'
 import {
   COUNT_KEYS,
   type Category,
@@ -114,6 +116,17 @@ export function per36(s: StatLine): StatLine {
   return out
 }
 
+/** Season totals of every player combined, so ratios from derivedStats() are league-wide averages. */
+export function leagueTotals(players: Player[]): StatLine {
+  const out: StatLine = { ...emptyTotals(), gp: 0, gs: 0, min: 0 }
+  for (const { season: s } of players) {
+    for (const k of COUNT_KEYS) out[k] += s[k] * s.gp
+    out.min += s.min * s.gp
+    out.gp += s.gp
+  }
+  return out
+}
+
 export type PlayerValues = Map<string, { total: number; byCat: Partial<Record<string, number>> }>
 
 /**
@@ -188,4 +201,20 @@ export function usualStarters(players: Player[], team: string): Player[] {
     .filter((p) => p.nbaTeam === team && (!p.recentStarts || (!p.recentStarts.estimated && p.recentStarts.started > 0)))
     .sort((a, b) => startShare(b) - startShare(a) || b.season.min - a.season.min)
     .slice(0, 5)
+}
+
+/**
+ * A depth chart built from the roster when ESPN's is unavailable: each player is listed once, at his
+ * primary position, usual starters first and then by minutes. Broad labels such as G stay separate.
+ */
+export function rosterDepth(players: Player[], team: string): DepthRow<Player>[] {
+  const rows = new Map<string, Player[]>(COURT_POSITIONS.map((p) => [p, []]))
+  const roster = players
+    .filter((p) => p.nbaTeam === team)
+    .sort((a, b) => Number(isUsualStarter(b)) - Number(isUsualStarter(a)) || b.season.min - a.season.min)
+  for (const p of roster) {
+    const position = p.positions.find(isCourtPosition) ?? p.positions[0] ?? '—'
+    rows.set(position, [...(rows.get(position) ?? []), p])
+  }
+  return [...rows].map(([position, list]) => ({ position, players: list }))
 }

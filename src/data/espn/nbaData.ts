@@ -1,7 +1,7 @@
 import { addDays, calendarDay, isoDate, mondayOf, nbaDate } from '../dates'
 import { isCourtPosition } from '../fantasy/nba'
 import type { Player, WeekSchedule } from '../fantasy/types'
-import { parseBoxScoreStarters, parseDepthChart, type LineupSlot } from './lineups'
+import { parseBoxScoreStarters, parseDepthChart, type DepthRow, type LineupSlot } from './lineups'
 import { injuryKey, parseFantasyPositions, parseInjuries, parsePlayers, parseRoster, parseScoreboard, type EspnGame } from './parse'
 
 // site.api.espn.com rejects browser requests; the site.web mirror allows them.
@@ -32,9 +32,9 @@ const defaultFetch: FetchJson = async (url, init) => {
   return res.json()
 }
 
-export async function fetchDepthLineup(team: string): Promise<Record<string, LineupSlot[]>> {
-  const chart = await defaultFetch(`${SITE}/teams/${encodeURIComponent(team.toLowerCase())}/depthcharts`)
-  return { [team]: parseDepthChart(chart) }
+export async function fetchDepthChart(team: string): Promise<DepthRow[]> {
+  // ESPN's cache ignores Origin, so a copy first fetched without one has no CORS header. A fresh key avoids it.
+  return parseDepthChart(await defaultFetch(`${SITE}/teams/${encodeURIComponent(team.toLowerCase())}/depthcharts?_=${Date.now()}`))
 }
 
 function fetchGameRoster(event: string, team: string, fetchJson: FetchJson) {

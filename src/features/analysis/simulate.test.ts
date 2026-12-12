@@ -3,7 +3,7 @@ import { demoSnapshot } from '../../data/demoSnapshot'
 import { DEMO_LEAGUES } from '../../data/demo'
 import type { LeagueSnapshot, StatLine } from '../../data/fantasy/types'
 import { forecastMatchup, mulberry32, sampleGame } from './simulate'
-import { NINE_CATS, emptyTotals, isUsualStarter, opponentOf } from './stats'
+import { NINE_CATS, emptyTotals, isUsualStarter, opponentOf, rosterDepth } from './stats'
 
 const line = (over: Partial<StatLine> = {}): StatLine => ({
   gp: 40, gs: 40, min: 34, pts: 0, reb: 8, ast: 5, stl: 1, blk: 1, tov: 2,
@@ -63,6 +63,25 @@ describe('forecastMatchup', () => {
     expect(f.categories.find((c) => c.cat.id === 'pts')!.winProb).toBe(0)
     expect(f.categories.find((c) => c.cat.id === 'reb')!.winProb).toBe(0.5)
     expect(f.currentScore).toEqual([0, 1])
+  })
+})
+
+describe('rosterDepth', () => {
+  it('lists each player once at his primary position, usual starters before higher-minute bench players', () => {
+    const player = (name: string, positions: string[], min: number, starts: number, nbaTeam = 'AAA') => {
+      const season = line({ min })
+      return { id: name, name, nbaTeam, positions, season, last14: season, owner: null, recentStarts: { started: starts, games: 3 } }
+    }
+    const rows = rosterDepth([
+      player('Sixth man', ['SG', 'PG'], 31, 0),
+      player('Starter', ['PG', 'SG'], 28, 3),
+      player('Backup', ['PG'], 14, 0),
+      player('Broad', ['G'], 20, 0),
+      player('Other team', ['PG'], 40, 3, 'BBB'),
+    ], 'AAA')
+    expect(rows.map((r) => [r.position, r.players.map((p) => p.name)])).toEqual([
+      ['PG', ['Starter', 'Backup']], ['SG', ['Sixth man']], ['SF', []], ['PF', []], ['C', []], ['G', ['Broad']],
+    ])
   })
 })
 
