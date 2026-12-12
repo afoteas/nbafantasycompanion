@@ -5,7 +5,7 @@ import type { FantasyTeam, LeagueSnapshot, NbaGame, Player, StatLine, Totals, We
 import type { NbaData } from './espn/nbaData'
 import type { League } from './yahoo/leagues'
 import { NBA_TEAMS } from './fantasy/nba'
-import { isoDate, mondayOf, weekdayIndex } from './dates'
+import { calendarDay, isoDate, mondayOf, nbaDate, weekdayIndex } from './dates'
 
 
 const FIRST = [
@@ -127,7 +127,7 @@ function nbaPlayers(rng: Rng, teamGames: number): Player[] {
         id: `${team}-${i}`,
         name: name(),
         nbaTeam: team,
-        positions: [...new Set([...slot.pos, slot.arch])],
+        positions: [...slot.pos],
         injury: r < 0.04 ? 'GTD' : r < 0.065 ? 'O' : undefined,
         season,
         last14: recent(season, rng),
@@ -197,7 +197,7 @@ function pastWeek(players: Player[], teamKeys: string[], rng: Rng): Record<strin
  * A complete fantasy league for demo mode. With real NBA data the players, schedule and
  * starters are real; teams, rosters and results are always simulated.
  */
-export function demoSnapshot(league: League, now = new Date(), nba?: NbaData): LeagueSnapshot {
+export function demoSnapshot(league: League, now = calendarDay(nbaDate()), nba?: NbaData): LeagueSnapshot {
   const monday = mondayOf(now)
   const cacheKey = `${league.key}|${isoDate(monday)}|${now.getDay()}|${nba ? nba.fetchedAt : 'generated'}`
   const hit = cache.get(cacheKey)

@@ -50,6 +50,8 @@ export interface NbaGame {
   away: string
   /** ESPN's scheduled start instant; fictional games have no tipoff time. */
   tipoff?: string
+  /** Completed ESPN game; its box score records the actual starters. */
+  boxScoreId?: string
 }
 
 export interface WeekSchedule {

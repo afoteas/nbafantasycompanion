@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { Link, Navigate, NavLink, Outlet, useParams } from 'react-router-dom'
 import { useSession } from '../../auth/context'
-import { isoDate, mondayOf } from '../../data/dates'
+import { calendarDay, isoDate, mondayOf } from '../../data/dates'
 import { demoSnapshot } from '../../data/demoSnapshot'
 import { loadNbaData } from '../../data/espn/nbaData'
 import { isSupportedScoring, scoringLabel, type League } from '../../data/yahoo/leagues'
@@ -26,10 +26,10 @@ export function LeagueShell() {
   const { data, isPending } = useLeagues()
   const league = data?.find((l) => l.key === leagueKey)
   const demo = status === 'demo'
-  const { today, timeZone } = useScheduleDay()
-  const weekStart = isoDate(mondayOf(new Date(`${today}T12:00:00`)))
+  const today = useScheduleDay()
+  const weekStart = isoDate(mondayOf(calendarDay(today)))
   const nba = useQuery({
-    queryKey: ['nba-data', weekStart, timeZone],
+    queryKey: ['nba-data', weekStart],
     queryFn: () => loadNbaData(),
     enabled: demo,
     staleTime: 60 * 60_000,
@@ -37,7 +37,7 @@ export function LeagueShell() {
   })
   const nbaSettled = !demo || nba.isSuccess || nba.isError
   const snapshot = useMemo(
-    () => (league && demo && nbaSettled ? demoSnapshot(league, new Date(`${today}T12:00:00`), nba.data) : null),
+    () => (league && demo && nbaSettled ? demoSnapshot(league, calendarDay(today), nba.data) : null),
     [league, demo, nbaSettled, nba.data, today],
   )
 
@@ -58,7 +58,7 @@ export function LeagueShell() {
           <p className="truncate text-xs text-slate-400">
             {week ? `Week ${week} · ` : ''}{scoringLabel(league.scoringType)}
           </p>
-          {snapshot && <p className="text-xs text-slate-300">Today: <time dateTime={today}>{fullDay(today)}</time> · {timeZone}</p>}
+          {snapshot && <p className="text-xs text-slate-300">NBA today: <time dateTime={today}>{fullDay(today)}</time> · Eastern Time</p>}
         </div>
         <Link to="/leagues" state={{ pick: true }} aria-label="Switch league" className="rounded-full bg-slate-900 p-2 text-slate-300">
           <Icon name="swap" />
@@ -71,6 +71,7 @@ export function LeagueShell() {
             {snapshot.source === 'espn'
               ? 'Real NBA players, stats, schedule, injuries and starters (ESPN). Fantasy teams and results are simulated.'
               : 'NBA data could not be loaded. Players and schedules are fictional. Check your connection and reopen the league.'}
+            {nba.data?.hasFantasyPositions === false && ' Detailed player positions are unavailable; showing ESPN roster positions.'}
           </p>
         )}
         {snapshot ? <Outlet context={snapshot} /> : <LivePending league={league} />}

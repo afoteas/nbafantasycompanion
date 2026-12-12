@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseBoxScoreStarters, parseDepthChart } from './lineups'
 import { parseInjuries, parsePlayers, parseRoster, parseScoreboard } from './parse'
 
 const byAthleteFixture = {
@@ -22,6 +23,40 @@ const byAthleteFixture = {
 }
 
 describe('ESPN parsers', () => {
+  const entry = (id: string, ...statuses: string[]) => ({ id, displayName: id, injuries: statuses.map((status) => ({ status })) })
+
+  it('uses the ranked backups at each injured position, reserving starters and never selecting someone twice', () => {
+    const positions = {
+      pg: { athletes: [entry('Rollins', 'Day-To-Day'), entry('Burries')] },
+      sg: { athletes: [entry('Herro')] },
+      sf: { athletes: [entry('Jaquez')] },
+      pf: { athletes: [entry('Kuzma', 'Out'), entry('Ware'), entry('Dieng')] },
+      c: { athletes: [entry('Ware'), entry('Turner', 'Out')] },
+    }
+    const project = () => parseDepthChart({ depthchart: [{ positions }] })
+    expect(project().map((s) => [s.position, s.player?.name, s.out])).toEqual([
+      ['PG', 'Rollins', undefined], ['SG', 'Herro', undefined], ['SF', 'Jaquez', undefined],
+      ['PF', 'Dieng', 'Kuzma'], ['C', 'Ware', undefined],
+    ])
+    positions.c.athletes = [entry('Turner', 'Out'), entry('Ware'), entry('Dieng')]
+    positions.pf.athletes = [entry('Kuzma', 'Out'), entry('Dieng')]
+    expect(project()[4]).toMatchObject({ player: { name: 'Ware' }, out: 'Turner' })
+    positions.c.athletes = [entry('Turner', 'Out'), entry('Sims', 'Suspension'), entry('Dieng')]
+    expect(project()[4]).toEqual({ position: 'C', player: undefined, out: 'Turner' })
+  })
+
+  it('uses the five recorded starters for a finished game, not a bench player or an incomplete lineup', () => {
+    const athletes = ['Ware', 'Kuzma', 'Herro', 'Jaquez', 'Rollins', 'Burries'].map((name, i) => ({
+      athlete: entry(name), starter: i < 5,
+    }))
+    const result = parseBoxScoreStarters({ boxscore: { players: [
+      { team: { abbreviation: 'MIL' }, statistics: [{ athletes }] },
+      { team: { abbreviation: 'TOR' }, statistics: [{ athletes: [] }] },
+    ] } })
+    expect(result.map((t) => t.team.abbreviation)).toEqual(['MIL'])
+    expect(result[0].slots.map((s) => s.player?.name)).toEqual(['Ware', 'Kuzma', 'Herro', 'Jaquez', 'Rollins'])
+  })
+
   it('maps per-game season stats and skips players without games or team', () => {
     const [p, ...rest] = parsePlayers(byAthleteFixture)
     expect(rest).toHaveLength(0)

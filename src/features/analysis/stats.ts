@@ -185,7 +185,7 @@ export function opponentOf(snap: LeagueSnapshot, teamKey: string): string | unde
 /** The five players who start most often (minutes break ties). */
 export function usualStarters(players: Player[], team: string): Player[] {
   return players
-    .filter((p) => p.nbaTeam === team)
+    .filter((p) => p.nbaTeam === team && (!p.recentStarts || (!p.recentStarts.estimated && p.recentStarts.started > 0)))
     .sort((a, b) => startShare(b) - startShare(a) || b.season.min - a.season.min)
     .slice(0, 5)
 }

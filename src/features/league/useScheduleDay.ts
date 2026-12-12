@@ -1,22 +1,14 @@
 import { useEffect, useState } from 'react'
-import { isoDate } from '../../data/dates'
-
-function localCalendar(now: Date) {
-  return { today: isoDate(now), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }
-}
+import { nbaDate } from '../../data/dates'
 
 export function useScheduleDay() {
-  const [day, setDay] = useState(() => localCalendar(new Date()))
+  const [day, setDay] = useState(() => nbaDate())
   useEffect(() => {
     let timer: number
     const sync = () => {
-      const now = new Date()
-      const next = localCalendar(now)
-      setDay((previous) => previous.today === next.today && previous.timeZone === next.timeZone ? previous : next)
-      const midnight = new Date(now)
-      midnight.setHours(24, 0, 0, 0)
+      setDay(nbaDate())
       window.clearTimeout(timer)
-      timer = window.setTimeout(sync, midnight.getTime() - now.getTime())
+      timer = window.setTimeout(sync, 60_000 - Date.now() % 60_000)
     }
     sync()
     document.addEventListener('visibilitychange', sync)

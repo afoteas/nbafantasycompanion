@@ -57,7 +57,7 @@ export function PlayerSheet({ player, onClose }: { player: Player; onClose: () =
               <div key={iso} className={`rounded-lg py-1 ${i < snap.todayIndex ? 'opacity-40' : ''} ${g ? 'bg-emerald-500/15 text-emerald-200' : 'bg-slate-900 text-slate-600'}`}>
                 <div>{i === snap.todayIndex ? 'Today' : dayName(iso)} {dayNumber(iso)}</div>
                 <div className="font-semibold">{g ? opponentLabel(player.nbaTeam, g) : '—'}</div>
-                {g?.tipoff && <time dateTime={g.tipoff}>{tipoffTime(g.tipoff)}</time>}
+                {g?.tipoff && <time dateTime={g.tipoff}>{tipoffTime(g.tipoff, iso)}</time>}
               </div>
             )
           })}

@@ -2,9 +2,15 @@
 
 <img src="./docs/img/court-vision.png" width="64" height="64" alt="Court Vision: an orange basketball framed by violet court lines">
 
-Android-first companion app for Yahoo Fantasy Basketball. Sign in with Yahoo, pick your NBA league, and see matchup win probabilities, category ranks, standings, a what-if record against every opponent, a weekly schedule grid, usual starters for every NBA team, and extended player stats. Fantasy data comes from Yahoo; NBA players, stats, schedule, injuries and starters come from ESPN's public API. Until Yahoo API access is approved, **Explore with demo data** shows a simulated fantasy league built on the real NBA data. No backend of its own: the app calls Yahoo and ESPN directly, and the same code also runs as a web app.
+Android-first companion app for Yahoo Fantasy Basketball, also available on the web. Yahoo sign-in discovers your NBA leagues and team metadata. **Explore with demo data** shows matchup forecasts, category ranks, standings, weekly what-if results, schedules, starters and player stats using ESPN data and simulated fantasy teams. These analysis screens are not yet connected to your personal Yahoo rosters or results.
 
-NBA schedules use the device's local date and time zone. **Team plays today** means the player's NBA team has a scheduled game on that date, not that the player is confirmed to appear. Open a player to see this week's opponents and local tipoff times.
+[Architecture and data flow](./ARCHITECTURE.md): APIs, how records are matched, refresh timing and what is stored on your device.
+
+NBA games are listed under their U.S. scoreboard date. **NBA today** and **Team plays today** use U.S. Eastern Time. Tipoff times are local to your device: a Friday NBA game starting at 03:00 Saturday in Greece stays under **Friday** and shows **Sat 03:00 local**. A scheduled team game does not confirm the player will appear.
+
+**Starters** shows projections from ESPN's current depth chart by position. If the first choice is out, the app shows the next available player listed at that position, not the highest-minute player on the bench. Completed games show actual starters from the ESPN box score. The **S** badge on other screens describes a player's usual role, not a confirmed start.
+
+Player profiles and filters use **PG, SG, SF, PF and C** from ESPN Fantasy, including secondary eligible positions. These are not Yahoo league eligibility rules. Completed games show the position recorded for that game, which can differ from a player's fantasy positions. If ESPN only reports G or F, the app keeps that label rather than guessing.
 
 ## Run
 

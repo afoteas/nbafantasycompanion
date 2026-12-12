@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { fetchNbaData, loadNbaData } from './nbaData'
+import { fetchBoxLineups, fetchNbaData, loadNbaData } from './nbaData'
 
 const athlete = (id: number, team: string) => ({
   athlete: { id, displayName: `P${id}`, teamShortName: team, position: { abbreviation: 'G' } },
@@ -25,6 +25,10 @@ const game = (id: string, date: string, final: boolean) => ({
 function fakeEspn() {
   return vi.fn(async (url: string) => {
     if (url.includes('byathlete')) return players
+    if (url.includes('view=players_wl')) return [
+      { id: 2, defaultPositionId: 5 },
+      { id: 1, defaultPositionId: 2, eligibleSlots: [0, 1, 5, 8, 12] },
+    ]
     if (url.includes('/injuries')) return { injuries: [{ injuries: [{ status: 'Out', athlete: { displayName: 'P2', team: { abbreviation: 'AAA' } } }] }] }
     const date = url.match(/dates=(\d{8})/)?.[1]
     if (date) {
@@ -60,6 +64,10 @@ it('combines stats, schedule, injuries and recent starters', async () => {
   expect(data.schedule.games[3]).toEqual([{ home: 'AAA', away: 'BBB', tipoff: new Date(2026, 11, 10, 12).toISOString() }])
   const p1 = data.players.find((p) => p.id === 'espn:1')!
   const p2 = data.players.find((p) => p.id === 'espn:2')!
+  expect(data.hasFantasyPositions).toBe(true)
+  expect(p1.positions).toEqual(['SG', 'PG'])
+  expect(p2.positions).toEqual(['C'])
+  expect(data.players.find((p) => p.id === 'espn:3')!.positions).toEqual(['G'])
   expect(p1.recentStarts).toEqual({ started: 3, games: 3 })
   expect(p2.recentStarts).toEqual({ started: 1, games: 3 })
   expect(p2.injury).toBe('O')
@@ -68,19 +76,43 @@ it('combines stats, schedule, injuries and recent starters', async () => {
   expect(fetchJson.mock.calls.filter(([u]) => u.includes('/roster'))).toHaveLength(6)
 })
 
-it('keeps only games tipping off in the local week, including adjacent scoreboards, without duplicates', async () => {
+it('keeps real stats and reports when detailed positions cannot load', async () => {
   const normal = fakeEspn()
-  const monday = game('m', new Date(2026, 11, 7, 1).toISOString(), true)
-  const sunday = game('s', new Date(2026, 11, 13, 23).toISOString(), false)
-  const nextWeek = game('n', new Date(2026, 11, 14, 1).toISOString(), false)
-  const data = await fetchNbaData(new Date(2026, 11, 11, 15), (url) => {
+  const data = await fetchNbaData(new Date('2026-12-10T18:00Z'), (url) => url.includes('view=players_wl')
+    ? Promise.reject(new Error('positions unavailable')) : normal(url))
+  expect(data.hasFantasyPositions).toBe(false)
+  expect(data.players[0]).toMatchObject({ name: 'P1', positions: ['G'] })
+})
+
+it('labels actual starters by their game role and keeps the summary label when the roster has no detail', async () => {
+  const athletes = ['F', 'F', 'C', 'G', 'G'].map((abbr, i) => ({
+    athlete: { id: i + 1, displayName: `Starter ${i + 1}`, position: { abbreviation: abbr } }, starter: true,
+  }))
+  const fetchJson = async (url: string) => {
+    if (url.endsWith('summary?event=42')) return { boxscore: { players: [
+      { team: { id: 15, abbreviation: 'MIL' }, statistics: [{ athletes }] },
+    ] } }
+    if (!url.endsWith('/events/42/competitions/42/competitors/15/roster')) throw new Error(`unexpected ${url}`)
+    return { entries: [1, 2, 3, 5].map((id, i) => ({
+      playerId: id, starter: true, position: { $ref: `https://example.test/positions/${[6, 5, 9, 1][i]}?lang=en` },
+    })).reverse() }
+  }
+  const lineup = await fetchBoxLineups('42', fetchJson)
+  expect(lineup.MIL.map((s) => s.position)).toEqual(['PF', 'SF', 'C', 'G', 'PG'])
+})
+
+it('keeps late tipoffs on their US scoreboard day, including Sunday of the ending NBA week', async () => {
+  const normal = fakeEspn()
+  const friday = game('f', '2026-12-12T01:00Z', true)
+  const sunday = game('s', '2026-12-14T03:00Z', false)
+  const data = await fetchNbaData(new Date('2026-12-14T01:00Z'), (url) => {
     const date = new URL(url).searchParams.get('dates')
     if (!date) return normal(url)
-    const events = date === '20261206' || date === '20261208' ? [monday]
-      : date === '20261214' ? [sunday] : date === '20261213' ? [nextWeek] : []
+    const events = date === '20261211' ? [friday, friday] : date === '20261213' ? [sunday] : []
     return Promise.resolve({ events })
   })
-  expect(data.schedule.games.map((day) => day.map((g) => g.tipoff))).toEqual([[monday.date], [], [], [], [], [], [sunday.date]])
+  expect(data.schedule.days[0]).toBe('2026-12-07')
+  expect(data.schedule.games.map((day) => day.map((g) => g.tipoff))).toEqual([[], [], [], [], [friday.date], [], [sunday.date]])
 })
 
 it('serves the cache within the same week and falls back to it when ESPN fails', async () => {
@@ -90,7 +122,6 @@ it('serves the cache within the same week and falls back to it when ESPN fails',
   expect(await loadNbaData(new Date(2026, 11, 10, 16), broken)).toEqual(first)
   expect(broken).not.toHaveBeenCalled()
   expect(await loadNbaData(new Date(2026, 11, 11, 3), broken)).toEqual(first)
-  await expect(loadNbaData(new Date(2026, 11, 14), broken)).rejects.toThrow('offline')
-  localStorage.setItem('nfc.nbaData.v2', JSON.stringify({ ...first, timeZone: 'another-zone' }))
-  await expect(loadNbaData(now, broken)).rejects.toThrow('offline')
+  expect(await loadNbaData(new Date('2026-12-14T04:59:59Z'), broken)).toEqual(first)
+  await expect(loadNbaData(new Date('2026-12-14T05:00:00Z'), broken)).rejects.toThrow('offline')
 })

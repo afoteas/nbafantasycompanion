@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { COURT_POSITIONS, isCourtPosition, type CourtPosition } from '../fantasy/nba'
 import type { Injury, Player, StatLine } from '../fantasy/types'
 
 const category = z.object({ name: z.string(), names: z.array(z.string()).optional(), values: z.array(z.number()) })
@@ -15,6 +16,21 @@ const byAthlete = z.object({
   categories: z.array(z.object({ name: z.string(), names: z.array(z.string()) })),
   athletes: z.array(z.unknown()),
 })
+
+/** ESPN Fantasy numbers primary positions from 1, but eligible lineup slots from 0. */
+export function parseFantasyPositions(json: unknown): Map<string, CourtPosition[]> {
+  const rows = z.array(z.object({
+    id: z.number(), defaultPositionId: z.number().int(), eligibleSlots: z.array(z.number().int()).nullish(),
+  })).parse(json)
+  const result = new Map<string, CourtPosition[]>()
+  for (const row of rows) {
+    const positions = [COURT_POSITIONS[row.defaultPositionId - 1], ...(row.eligibleSlots ?? []).map((s) => COURT_POSITIONS[s])]
+    const specific = [...new Set(positions.filter(isCourtPosition))]
+    if (specific.length) result.set(`espn:${row.id}`, specific)
+  }
+  if (!result.size) throw new Error('ESPN Fantasy did not return player positions.')
+  return result
+}
 
 /** Season per-game lines for every NBA player who has played (statistics/byathlete). */
 export function parsePlayers(json: unknown): Player[] {
@@ -104,14 +120,22 @@ export function parseScoreboard(json: unknown): EspnGame[] {
   return games
 }
 
-/** Who started one team's game (core API competitor roster). */
-export function parseRoster(json: unknown): { playerId: string; starter: boolean; played: boolean }[] {
+// The core NBA position IDs are distinct from ESPN Fantasy's lineup slot IDs.
+const gamePositions: Partial<Record<string, CourtPosition>> = { '1': 'PG', '2': 'SG', '5': 'SF', '6': 'PF', '9': 'C' }
+
+/** Who started one team's game and at which position (core API competitor roster). */
+export function parseRoster(json: unknown) {
   const doc = z.object({
     entries: z.array(z.object({
       playerId: z.coerce.string(),
       starter: z.boolean().default(false),
       didNotPlay: z.boolean().default(false),
-    }).transform(({ playerId, starter, didNotPlay }) => ({ playerId, starter, played: starter || !didNotPlay }))).default([]),
+      position: z.object({ $ref: z.string().optional(), abbreviation: z.string().optional() }).nullish(),
+    }).transform(({ playerId, starter, didNotPlay, position }) => ({
+      playerId, starter, played: starter || !didNotPlay,
+      position: isCourtPosition(position?.abbreviation) ? position.abbreviation
+        : gamePositions[position?.$ref?.match(/\/positions\/(\d+)(?:[/?#]|$)/)?.[1] ?? ''],
+    }))).default([]),
   }).parse(json)
   return doc.entries
 }
@@ -130,6 +154,14 @@ const injuryDoc = z.object({
 
 export const injuryKey = (team: string, name: string) => `${team}|${name.toLowerCase()}`
 
+export function injuryStatus(status: string): Injury | undefined {
+  switch (status.toLowerCase()) {
+    case 'out': case 'suspension': case 'suspended': case 'injured reserve': return 'O'
+    case 'active': case 'healthy': case 'available': return undefined
+    default: return 'GTD'
+  }
+}
+
 /** Injury report keyed by team and player name (the report has no athlete ids). */
 export function parseInjuries(json: unknown): Map<string, Injury> {
   const out = new Map<string, Injury>()
@@ -137,8 +169,8 @@ export function parseInjuries(json: unknown): Map<string, Injury> {
     for (const i of team.injuries) {
       const abbr = i.athlete.team?.abbreviation
       if (!abbr || !i.status) continue
-      const status = i.status.toLowerCase()
-      out.set(injuryKey(abbr, i.athlete.displayName), status === 'day-to-day' ? 'GTD' : 'O')
+      const status = injuryStatus(i.status)
+      if (status) out.set(injuryKey(abbr, i.athlete.displayName), status)
     }
   }
   return out

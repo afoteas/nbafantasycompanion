@@ -144,13 +144,16 @@ test('Yahoo sign-in with PKCE discovers leagues and the session survives a reloa
   await expect(page.getByRole('button', { name: 'Sign in with Yahoo' })).toBeVisible()
 })
 
-test.describe('local NBA schedule', () => {
+test.describe('NBA schedule on a device in Greece', () => {
   test.use({ timezoneId: 'Europe/Athens' })
 
-  test('a Friday US scoreboard game appears on Saturday for Wembanyama after local midnight', async ({ page }) => {
+  test('a Friday game stays on Friday across Greek midnight and today rolls over at Eastern midnight', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-12-11T21:59:00Z') })
     await page.route(/espn\.com/, (route) => {
       const url = new URL(route.request().url())
+      if (url.searchParams.get('view') === 'players_wl') return route.fulfill({ json: [
+        { id: 1, defaultPositionId: 5, eligibleSlots: [4, 11] },
+      ] })
       if (url.pathname.endsWith('/byathlete')) return route.fulfill({ json: {
         categories: [{ name: 'general', names: ['gamesPlayed', 'avgMinutes'] }],
         athletes: Array.from({ length: 160 }, (_, i) => ({
@@ -171,19 +174,22 @@ test.describe('local NBA schedule', () => {
     await page.getByRole('button', { name: 'Explore with demo data' }).click()
     await page.getByRole('link', { name: /Demo League · Categories/ }).click()
     await page.getByRole('link', { name: 'Players', exact: true }).click()
-    await expect(page.getByText('Today: Fri, Dec 11, 2026 · Europe/Athens')).toBeVisible()
+    const friday = page.getByText('NBA today: Fri, Dec 11, 2026 · Eastern Time')
+    await expect(friday).toBeVisible()
     await page.getByLabel('Search players').fill('Wembanyama')
     const player = page.getByRole('button', { name: /Victor Wembanyama/ })
-    await expect(player).toBeVisible()
-    await expect(player).not.toContainText('Today')
-    await player.click()
-    await expect(page.getByRole('dialog')).toContainText('Sat 12@BOS03:00')
-    await page.getByRole('button', { name: 'Close' }).click()
     await page.getByRole('button', { name: 'Team plays today' }).click()
-    await expect(player).toHaveCount(0)
+    await expect(player).toContainText('Today · @BOS · Sat 03:00 local')
     await page.clock.fastForward(60_000)
-    await expect(page.getByText('Today: Sat, Dec 12, 2026 · Europe/Athens')).toBeVisible()
-    await expect(player).toContainText('Today · @BOS · 03:00')
+    await expect(friday).toBeVisible()
+    await expect(player).toContainText('Today · @BOS · Sat 03:00 local')
+    await page.clock.fastForward(7 * 60 * 60_000)
+    await expect(page.getByText('NBA today: Sat, Dec 12, 2026 · Eastern Time')).toBeVisible()
+    await expect(player).toHaveCount(0)
+    await page.getByRole('button', { name: 'Team plays today' }).click()
+    await player.click()
+    await expect(page.getByRole('dialog')).toContainText('Fri 11@BOSSat 03:00 local')
+    await expect(page.getByRole('dialog')).toContainText('Today 12—')
   })
 })
 

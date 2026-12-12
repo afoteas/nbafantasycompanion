@@ -1,12 +1,15 @@
-import { addDays, isoDate, mondayOf } from '../dates'
+import { addDays, calendarDay, isoDate, mondayOf, nbaDate } from '../dates'
+import { isCourtPosition } from '../fantasy/nba'
 import type { Player, WeekSchedule } from '../fantasy/types'
-import { injuryKey, parseInjuries, parsePlayers, parseRoster, parseScoreboard, type EspnGame } from './parse'
+import { parseBoxScoreStarters, parseDepthChart, type LineupSlot } from './lineups'
+import { injuryKey, parseFantasyPositions, parseInjuries, parsePlayers, parseRoster, parseScoreboard, type EspnGame } from './parse'
 
 // site.api.espn.com rejects browser requests; the site.web mirror allows them.
 const SITE = 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba'
 const STATS = 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete'
 const CORE = 'https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba'
-const CACHE_KEY = 'nfc.nbaData.v2'
+const FANTASY = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons'
+const CACHE_KEY = 'nfc.nbaData.v5'
 const MAX_AGE = 6 * 60 * 60_000
 /** Box scores sampled per team to decide who usually starts. */
 const RECENT_GAMES = 3
@@ -14,19 +17,44 @@ const ESTIMATED_STARTER_MIN = 26
 
 export interface NbaData {
   monday: string
-  timeZone: string
   fetchedAt: number
+  hasFantasyPositions: boolean
   players: Player[]
   schedule: WeekSchedule
   teams: string[]
 }
 
-export type FetchJson = (url: string) => Promise<unknown>
+export type FetchJson = (url: string, init?: RequestInit) => Promise<unknown>
 
-const defaultFetch: FetchJson = async (url) => {
-  const res = await fetch(url)
+const defaultFetch: FetchJson = async (url, init) => {
+  const res = await fetch(url, init)
   if (!res.ok) throw new Error(`ESPN ${res.status} for ${new URL(url).pathname}`)
   return res.json()
+}
+
+export async function fetchDepthLineup(team: string): Promise<Record<string, LineupSlot[]>> {
+  const chart = await defaultFetch(`${SITE}/teams/${encodeURIComponent(team.toLowerCase())}/depthcharts`)
+  return { [team]: parseDepthChart(chart) }
+}
+
+function fetchGameRoster(event: string, team: string, fetchJson: FetchJson) {
+  return fetchJson(`${CORE}/events/${event}/competitions/${event}/competitors/${team}/roster`).then(parseRoster)
+}
+
+export async function fetchBoxLineups(event: string, fetchJson: FetchJson = defaultFetch): Promise<Record<string, LineupSlot[]>> {
+  const teams = parseBoxScoreStarters(await fetchJson(`${SITE}/summary?event=${encodeURIComponent(event)}`))
+  const details = await Promise.allSettled(teams.map(async ({ team, slots }) => {
+    if (!team.id || slots.every((s) => isCourtPosition(s.position))) return slots
+    const roster = await fetchGameRoster(event, team.id, fetchJson)
+    const roles = new Map(roster.filter((p) => p.starter).map((p) => [`espn:${p.playerId}`, p.position]))
+    return slots.map((s) => ({ ...s, position: (s.player && roles.get(s.player.id)) ?? s.position }))
+  }))
+  return Object.fromEntries(teams.map(({ team, slots }, i) => {
+    const result = details[i]
+    if (result.status === 'fulfilled') return [team.abbreviation, result.value]
+    console.warn(`Game positions unavailable for ${team.abbreviation}; using the ESPN box score.`, result.reason)
+    return [team.abbreviation, slots]
+  }))
 }
 
 /** ESPN names a season by the year it ends; it starts in October. */
@@ -49,8 +77,8 @@ async function pool<T, R>(items: T[], size: number, run: (item: T) => Promise<R>
 }
 
 export async function fetchNbaData(now = new Date(), fetchJson: FetchJson = defaultFetch): Promise<NbaData> {
-  const monday = mondayOf(now)
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const today = calendarDay(nbaDate(now))
+  const monday = mondayOf(today)
   const scoreboards = new Map<string, Promise<EspnGame[]>>()
   const scoreboard = (d: Date) => {
     const key = isoDate(d)
@@ -63,12 +91,14 @@ export async function fetchNbaData(now = new Date(), fetchJson: FetchJson = defa
   }
 
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
-  // ESPN's scoreboard date is not necessarily the tipoff date on this device.
-  const boardDays = [addDays(monday, -1), ...weekDays, addDays(monday, 7)]
-  const [playersJson, injuriesJson, week] = await Promise.all([
-    fetchJson(`${STATS}?region=us&lang=en&contentorigin=espn&isqualified=false&limit=1000&season=${espnSeason(now)}&seasontype=2`),
+  const season = espnSeason(today)
+  const [playersJson, injuriesJson, week, [positions]] = await Promise.all([
+    fetchJson(`${STATS}?region=us&lang=en&contentorigin=espn&isqualified=false&limit=1000&season=${season}&seasontype=2`),
     fetchJson(`${SITE}/injuries`).catch(() => ({ injuries: [] })),
-    Promise.all(boardDays.map(scoreboard)),
+    Promise.all(weekDays.map(scoreboard)),
+    Promise.allSettled([fetchJson(`${FANTASY}/${season}/players?view=players_wl`, {
+      headers: { 'X-Fantasy-Filter': JSON.stringify({ players: { limit: 2000 } }) },
+    }).then(parseFantasyPositions)]),
   ])
   const players = parsePlayers(playersJson)
   if (players.length < 150) throw new Error('NBA season statistics are not available yet.')
@@ -91,8 +121,7 @@ export async function fetchNbaData(now = new Date(), fetchJson: FetchJson = defa
   }
 
   const jobs = [...recent.entries()].flatMap(([abbr, games]) => games.map((g) => ({ abbr, ...g })))
-  const rosters = await pool(jobs, 8, (j) =>
-    fetchJson(`${CORE}/events/${j.event}/competitions/${j.event}/competitors/${j.team}/roster`).then(parseRoster))
+  const rosters = await pool(jobs, 8, (j) => fetchGameRoster(j.event, j.team, fetchJson))
   const played = new Map<string, number>()
   const starts = new Map<string, number>()
   for (const r of rosters) {
@@ -106,6 +135,7 @@ export async function fetchNbaData(now = new Date(), fetchJson: FetchJson = defa
 
   const injuries = parseInjuries(injuriesJson)
   for (const p of players) {
+    if (positions.status === 'fulfilled') p.positions = positions.value.get(p.id) ?? p.positions
     const espnId = p.id.slice(5)
     const games = played.get(espnId) ?? 0
     // Players who sat out the sampled games (injury, rest) are judged by their season minutes.
@@ -115,22 +145,22 @@ export async function fetchNbaData(now = new Date(), fetchJson: FetchJson = defa
     p.injury = injuries.get(injuryKey(p.nbaTeam, p.name))
   }
 
-  const days = weekDays.map(isoDate)
-  const schedule: WeekSchedule = { days, games: days.map(() => []) }
   const seen = new Set<string>()
-  for (const g of week.flat().sort((a, b) => Date.parse(a.date) - Date.parse(b.date))) {
-    const day = days.indexOf(isoDate(new Date(g.date)))
-    if (day < 0 || seen.has(g.id)) continue
-    seen.add(g.id)
-    schedule.games[day].push({ home: g.home.abbr, away: g.away.abbr, tipoff: g.date })
-  }
   return {
     monday: isoDate(monday),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     fetchedAt: now.getTime(),
+    hasFantasyPositions: positions.status === 'fulfilled',
     players,
     teams,
-    schedule,
+    schedule: {
+      days: weekDays.map(isoDate),
+      // The scoreboard owns the game date, even if tipoff is after midnight elsewhere.
+      games: week.map((board) => board.flatMap((g) => {
+        if (seen.has(g.id)) return []
+        seen.add(g.id)
+        return [{ home: g.home.abbr, away: g.away.abbr, tipoff: g.date, boxScoreId: g.final ? g.id : undefined }]
+      })),
+    },
   }
 }
 
@@ -146,8 +176,7 @@ function readCache(): NbaData | null {
 /** Real NBA players, this week's schedule and recent starters; cached for a few hours. */
 export async function loadNbaData(now = new Date(), fetchJson: FetchJson = defaultFetch): Promise<NbaData> {
   const cached = readCache()
-  const sameWeek = cached && cached.monday === isoDate(mondayOf(now)) &&
-    cached.timeZone === Intl.DateTimeFormat().resolvedOptions().timeZone
+  const sameWeek = cached && cached.monday === isoDate(mondayOf(calendarDay(nbaDate(now))))
   if (sameWeek && now.getTime() - cached.fetchedAt < MAX_AGE) return cached
   try {
     const data = await fetchNbaData(now, fetchJson)

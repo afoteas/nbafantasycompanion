@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { COURT_POSITIONS, type CourtPosition } from '../../data/fantasy/nba'
 import type { Player, StatLine } from '../../data/fantasy/types'
 import { fantasyPoints, gameFor, isUsualStarter, opponentLabel, opponentOf, per36, playerValues } from '../analysis/stats'
 import { Card, Chip, Icon, InjuryTag, Segmented, StarterTag } from '../../ui/kit'
@@ -29,7 +30,7 @@ export function PlayersPage() {
   const teams = teamByKey(snap)
   const opponent = opponentOf(snap, snap.myTeamKey)
   const [owner, setOwner] = useState<Owner>('all')
-  const [pos, setPos] = useState<'all' | 'G' | 'F' | 'C'>('all')
+  const [pos, setPos] = useState<'all' | CourtPosition>('all')
   const [statWindow, setStatWindow] = useState<Window>('season')
   const [mode, setMode] = useState<Mode>('avg')
   const [today, setToday] = useState(false)
@@ -99,7 +100,7 @@ export function PlayersPage() {
           <Chip key={v} active={owner === v} onClick={() => setOwner(v)}>{l}</Chip>
         ))}
         <span className="w-px shrink-0 bg-slate-800" />
-        {(['all', 'G', 'F', 'C'] as const).map((v) => (
+        {(['all', ...COURT_POSITIONS] as const).map((v) => (
           <Chip key={v} active={pos === v} onClick={() => setPos(v)}>{v === 'all' ? 'All pos' : v}</Chip>
         ))}
         <span className="w-px shrink-0 bg-slate-800" />
@@ -147,7 +148,7 @@ export function PlayersPage() {
                       <span className="block truncate text-[10px] text-slate-500">
                         {p.nbaTeam} · {positionLabel(p.positions)} · {ownerTeam ? (p.owner === snap.myTeamKey ? 'Mine' : ownerTeam.name) : <span className="text-emerald-400">FA</span>}
                       </span>
-                      {g && <span className="block text-[10px] text-violet-300">Today · {opponentLabel(p.nbaTeam, g)}{g.tipoff && ` · ${tipoffTime(g.tipoff)}`}</span>}
+                      {g && <span className="block text-[10px] text-violet-300">Today · {opponentLabel(p.nbaTeam, g)}{g.tipoff && ` · ${tipoffTime(g.tipoff, snap.schedule.days[snap.todayIndex])}`}</span>}
                     </button>
                   </td>
                   {columns.map((c) => {
