@@ -40,7 +40,7 @@
               <a class="btn primary" href="https://github.com/afoteas/nbafantasycompanion/releases/latest/download/nbaFantasyCompanion.apk">Download Android APK</a>
               <a class="btn" href="#docker">Run with Docker</a>
             </div>
-            <p class="small muted">Android 8+. No account with us, no backend: you sign in on Yahoo&rsquo;s own page and data stays on your device.</p>
+            <p class="small muted">Android 8+. No account with us: you sign in on Yahoo&rsquo;s own page.</p>
           </div>
           <img class="phone" src="./img/matchup.jpg" alt="Matchup screen with category win probabilities" width="390" height="780">
         </section>
@@ -49,7 +49,7 @@
           <article><h3>Matchup forecast</h3><p>Simulated week: chance to win each category, projected score and win probability.</p></article>
           <article><h3>Category ranks</h3><p>Where every team in your league stands in all nine categories.</p></article>
           <article><h3>Schedule grid</h3><p>Games left per player and per day, with the daily lineup cap applied.</p></article>
-          <article><h3>Starter tags</h3><p>Usual starters from recent box scores for your team, your opponent, free agents and all NBA teams.</p></article>
+          <article><h3>Starters &amp; depth charts</h3><p>Projected starters by position, injury replacements and full NBA team depth charts.</p></article>
           <article><h3>Deeper stats</h3><p>Last 14 days, per 36, z-scores, TS%, eFG%, usage and more.</p></article>
           <article><h3>What if</h3><p>Your result against every opponent, every week, plus a luck rating for the schedule.</p></article>
         </section>
@@ -57,7 +57,7 @@
         <section class="gallery" aria-label="Screenshots">
           <figure><img src="./img/whatif.jpg" alt="What-if results against every opponent" width="390" height="780" loading="lazy"><figcaption>What if</figcaption></figure>
           <figure><img src="./img/players.jpg" alt="Player explorer" width="390" height="780" loading="lazy"><figcaption>Players</figcaption></figure>
-          <figure><img src="./img/starters.jpg" alt="Usual starters per game" width="390" height="780" loading="lazy"><figcaption>Starters</figcaption></figure>
+          <figure><img src="./img/starters.jpg" alt="Weekly games and projected starters with team depth chart links" width="390" height="780" loading="lazy"><figcaption>Starters</figcaption></figure>
         </section>
 
         <section class="install">
@@ -77,7 +77,12 @@
               <pre><code id="docker-cmd">docker run -d --name nbafantasycompanion -p 8080:80 --pull always --restart unless-stopped ghcr.io/afoteas/nbafantasycompanion:latest</code></pre>
               <button type="button" class="btn small-btn" data-copy="docker-cmd">Copy</button>
             </div>
-            <p class="small muted">Update later with <code>docker rm -f nbafantasycompanion</code> and the same command.</p>
+            <p class="muted">Already running? Replace the existing container with one command:</p>
+            <div class="code">
+              <pre><code id="docker-update-cmd">docker pull ghcr.io/afoteas/nbafantasycompanion:latest &amp;&amp; docker rm -f nbafantasycompanion &amp;&amp; docker run -d --name nbafantasycompanion -p 8080:80 --restart unless-stopped ghcr.io/afoteas/nbafantasycompanion:latest</code></pre>
+              <button type="button" class="btn small-btn" data-copy="docker-update-cmd">Copy</button>
+            </div>
+            <p class="small muted">Downloads the image before removing the old container. Uses the default settings above; keep any custom <code>docker run</code> options when replacing your container.</p>
           </div>
         </section>
       </div>

@@ -69,12 +69,15 @@ test('the Pages site shows the landing page and hands Yahoo callbacks to the app
   await expect(link).toBeHidden()
   await expect(page.getByRole('link', { name: 'Download Android APK' })).toHaveAttribute('href', /releases\/latest\/download\/nbaFantasyCompanion\.apk$/)
   await expect(page.locator('#docker-cmd')).toContainText('ghcr.io/afoteas/nbafantasycompanion:latest')
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.locator('[data-copy="docker-update-cmd"]').click()
+  expect(await page.evaluate('navigator.clipboard.readText()')).toBe(await page.locator('#docker-update-cmd').textContent())
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 
   await page.goto(`${site}?state=abc&code=a%2Bb%23c&next=unused`)
   await expect(page.getByRole('heading', { name: 'Win your fantasy week.' })).toBeHidden()
   await expect(link).toHaveAttribute('href',
     'intent://yahoo/callback?state=abc&code=a%2Bb%23c#Intent;scheme=com.nbafantasycompanion.app;package=com.nbafantasycompanion.app;end')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.getByRole('button', { name: 'Copy this address' }).click()
   expect(await page.evaluate('navigator.clipboard.readText()')).toContain('code=a%2Bb%23c')
   await page.goto(`${site}?state=abc&error=access_denied`)

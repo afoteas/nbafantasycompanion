@@ -38,7 +38,13 @@ Open http://localhost:8080. The image is rebuilt on every push to `main` and inc
 
 The image includes the web gateway for Yahoo requests and ESPN depth charts; no separate backend setup is needed. Android calls ESPN directly and does not need this gateway.
 
-To update, run `docker pull ghcr.io/afoteas/nbafantasycompanion:latest`, then recreate the container with the same ports and environment settings. Pulling or restarting alone does not update an existing container.
+To replace an existing container using the default settings above, run:
+
+```bash
+docker pull ghcr.io/afoteas/nbafantasycompanion:latest && docker rm -f nbafantasycompanion && docker run -d --name nbafantasycompanion -p 8080:80 --restart unless-stopped ghcr.io/afoteas/nbafantasycompanion:latest
+```
+
+This downloads the image before removing the old container. Keep any custom `docker run` options when replacing your container.
 
 **Web, container (from source)**
 
