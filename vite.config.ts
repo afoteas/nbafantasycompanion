@@ -55,6 +55,18 @@ export default defineConfig(({ mode }) => {
           rewrite: (path) => path.replace(/^\/api\/yahoo/, '/fantasy/v2'),
           configure: stripBrowserHeaders,
         },
+        '^/api/espn/teams/[a-z]+/depthcharts(?:\\?.*)?$': {
+          target: 'https://site.web.api.espn.com',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api\/espn/, '/apis/site/v2/sports/basketball/nba'),
+          configure(proxy, options) {
+            stripBrowserHeaders(proxy, options)
+            proxy.on('proxyReq', (req) => {
+              req.removeHeader('authorization')
+              req.removeHeader('cookie')
+            })
+          },
+        },
       },
     },
     test: {

@@ -1,5 +1,6 @@
-import { beforeEach, expect, it, vi } from 'vitest'
-import { fetchBoxLineups, fetchNbaData, loadNbaData } from './nbaData'
+import { Capacitor } from '@capacitor/core'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fetchBoxLineups, fetchDepthChart, fetchNbaData, loadNbaData } from './nbaData'
 
 const athlete = (id: number, team: string) => ({
   athlete: { id, displayName: `P${id}`, teamShortName: team, position: { abbreviation: 'G' } },
@@ -54,6 +55,40 @@ beforeEach(() => {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => { store.set(k, v) },
   })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it.each([
+  { platform: 'web', native: false, base: '/api/espn' },
+  { platform: 'Android', native: true, base: 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba' },
+])('loads depth charts through the correct endpoint on $platform', async ({ native, base }) => {
+  vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(native)
+  const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+    depthchart: [{ positions: { pg: { athletes: [
+      { id: '1', displayName: 'Starting Guard', injuries: [] },
+      { id: '2', displayName: 'Backup Guard', injuries: [{ status: 'Out' }] },
+    ] } } }],
+  }))
+  vi.stubGlobal('fetch', request)
+
+  const chart = await fetchDepthChart('MIL')
+
+  expect(request).toHaveBeenCalledWith(`${base}/teams/mil/depthcharts`, undefined)
+  expect(chart[0]).toEqual({ position: 'PG', players: [
+    { id: 'espn:1', name: 'Starting Guard', injury: undefined },
+    { id: 'espn:2', name: 'Backup Guard', injury: 'O' },
+  ] })
+})
+
+it('reports a gateway HTTP failure instead of failing to parse its relative URL', async () => {
+  vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false)
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response('Bad Gateway', { status: 502 })))
+
+  await expect(fetchDepthChart('MIL')).rejects.toThrow('ESPN 502 for /api/espn/teams/mil/depthcharts')
 })
 
 it('combines stats, schedule, injuries and recent starters', async () => {

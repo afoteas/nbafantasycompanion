@@ -1,3 +1,5 @@
+proxy_cache_path /var/cache/nginx/espn levels=1:2 keys_zone=espn:1m max_size=20m inactive=10m use_temp_path=off;
+
 server {
     listen 80;
     server_name _;
@@ -5,7 +7,7 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
-    # Yahoo's hostnames are resolved per request so a long-running container follows DNS changes.
+    # Upstream hostnames are resolved per request so a long-running container follows DNS changes.
     resolver ${NGINX_RESOLVER} valid=30s ipv6=off;
 
     location = /config.json {
@@ -35,6 +37,30 @@ server {
         proxy_set_header Host $yahoo_api;
         proxy_set_header Origin "";
         proxy_set_header Referer "";
+    }
+
+    # ESPN depth charts lack reliable CORS headers; only this public feed is proxied and cached.
+    location ~ ^/api/espn/teams/[a-z]+/depthcharts$ {
+        limit_except GET { deny all; }
+        set $espn_api site.web.api.espn.com;
+        rewrite ^/api/espn/(.*)$ /apis/site/v2/sports/basketball/nba/$1 break;
+        proxy_pass https://$espn_api;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/cert.pem;
+        proxy_ssl_verify_depth 3;
+        proxy_set_header Host $espn_api;
+        proxy_set_header Origin "";
+        proxy_set_header Referer "";
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_cache espn;
+        proxy_cache_valid 200 5m;
+        proxy_cache_lock on;
+    }
+
+    location /api/espn/ {
+        return 404;
     }
 
     location /assets/ {

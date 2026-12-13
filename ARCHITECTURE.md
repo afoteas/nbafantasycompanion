@@ -16,7 +16,7 @@ flowchart LR
 
 ## Where requests run
 
-Android and web share the React/TypeScript app. There is no application server storing accounts, running simulations or syncing data in the background. **Android** calls Yahoo and ESPN using [Capacitor native HTTP](./capacitor.config.ts). **Web** calls ESPN directly; Yahoo token and fantasy requests pass through a same-origin gateway because of browser cross-origin restrictions. That gateway is the [Vite proxy](./vite.config.ts) on localhost or [nginx](./gateway/nginx.conf.template) in Docker. It forwards requests, not a stored copy of your league.
+Android and web share the React/TypeScript app. There is no application server storing accounts, running simulations or syncing data in the background. **Android** calls Yahoo and ESPN using [Capacitor native HTTP](./capacitor.config.ts), without depending on the Docker gateway. **Web** calls most ESPN feeds directly; ESPN depth charts and Yahoo token and fantasy requests pass through a same-origin gateway because of browser cross-origin restrictions. That gateway is the [Vite proxy](./vite.config.ts) on localhost or [nginx](./gateway/nginx.conf.template) in Docker. Nginx caches public depth charts for five minutes; it does not cache Yahoo requests or store your league.
 
 The [GitHub Pages site](https://afoteas.github.io/nbafantasycompanion/) links to the release APK and hosts the OAuth return page, **not** the running web app. Its [callback code](./docs/return-to-app.js) hands the result back to Android or lets a web user copy the callback address. It does not exchange or refresh tokens.
 
@@ -37,7 +37,7 @@ The [GitHub Pages site](https://afoteas.github.io/nbafantasycompanion/) links to
 | `site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete` | Current regular-season per-game stats and the base player list. Players without a team or games played are skipped. These are season averages, so the app does not show them as a last-14-days split. |
 | `lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/{season}/players?view=players_wl` | Primary and secondary fantasy positions. These are **ESPN**, not Yahoo, eligibility rules. |
 | `site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=YYYYMMDD` | Games, teams, tipoffs and final status. One scoreboard per U.S. game date; a Friday game stays on Friday even if tipoff is Saturday in Greece. |
-| Same site API base, `/injuries` and `/teams/{abbreviation}/depthcharts` | Player injury tags and current depth order by position. The Starters tab uses the depth chart to project a replacement at the injured player's position, and its depth chart sheet shows the whole chart. ESPN's cache can drop the CORS header on depth charts, so each request adds a unique `_` query parameter. |
+| Same site API base, `/injuries` and `/teams/{abbreviation}/depthcharts` | Player injury tags and current depth order by position. The Starters tab uses the depth chart to project a replacement at the injured player's position, and its depth chart sheet shows the whole chart. Web requests depth charts through `/api/espn/teams/{abbreviation}/depthcharts` because ESPN's CORS headers are unreliable even with cache-busting parameters. The gateway forwards only depth-chart paths to a fixed ESPN host and strips browser credentials. Android requests ESPN directly. |
 | Same site API base, `/summary?event={eventId}` | The five recorded starters per team for a completed game, rather than today's projected lineup. |
 | `sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/{eventId}/competitions/{eventId}/competitors/{teamId}/roster` | Starter and appearance flags in recent games; recorded game positions when a box score uses a broad label such as `G`. |
 
@@ -70,12 +70,13 @@ For example, load a demo league at **09:00**, then reopen it at **11:00** the sa
 
 ## Is there a local database?
 
-**No app-managed SQLite, IndexedDB or server database.** The app uses three kinds of storage:
+**No app-managed SQLite, IndexedDB or server database.** The app and web gateway use the following storage:
 
 | Storage | Contents and lifetime |
 |---|---|
 | Browser/WebView `localStorage` | `nfc.nbaData.v5`: one JSON copy of the public NBA dataset, with week and fetch time. Survives reloads on that origin/device; a successful load overwrites it. If storage is unavailable or full, the fetched data still works in memory. |
 | [Session key-value storage](./src/storage/kv.ts) | OAuth tokens and expiry, pending sign-in state/PKCE verifier, and the last selected league **key**. Android uses Keystore-backed secure storage; web uses origin-scoped `localStorage` with an `nfc.` prefix, **not** an encrypted vault. The selected key lets the app reopen a league from a newly fetched list; it is not a saved roster. |
 | App memory | Query results (including private Yahoo league metadata), on-demand lineups and calculated demo snapshots. These are not a persistent league database and do not sync between devices. |
+| Docker gateway cache | Shared public ESPN depth-chart responses in the container's nginx cache, fresh for five minutes and capped at 20 MB. No Yahoo data or credentials. Recreating the container discards this cache. |
 
 [Sign-out](./src/auth/SessionProvider.tsx) removes the Yahoo tokens and pending sign-in and clears the query cache. It does not delete the reusable public NBA dataset or the last selected league key. Clearing the app's data or the browser's site storage also removes the persistent local copies.

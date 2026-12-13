@@ -36,6 +36,10 @@ docker run -d --name nbafantasycompanion -p 8080:80 --pull always --restart unle
 
 Open http://localhost:8080. The image is rebuilt on every push to `main` and includes the public Yahoo Client ID (repository variable `YAHOO_CLIENT_ID`); override it with `-e YAHOO_CLIENT_ID=...`.
 
+The image includes the web gateway for Yahoo requests and ESPN depth charts; no separate backend setup is needed. Android calls ESPN directly and does not need this gateway.
+
+To update, run `docker pull ghcr.io/afoteas/nbafantasycompanion:latest`, then recreate the container with the same ports and environment settings. Pulling or restarting alone does not update an existing container.
+
 **Web, container (from source)**
 
 ```
